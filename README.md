@@ -26,13 +26,19 @@ native-resolution overlays to `outputs/check_data/`.
 | Path | What |
 |---|---|
 | `environment.yml`, `requirements.txt` | Python 3.12 environment (CPU torch by default; see the comment for CUDA). |
-| `config.toml` | Shared defaults (`data_dir`, `sam_checkpoint`). Your overrides: `config.local.toml`. |
+| `config.toml` | Shared defaults (`data_dir`, `out_dir`, `scratch_dir`, `sam_context_dir`, `manual_labels_dir`, `sam_checkpoint`). Your overrides: `config.local.toml`. |
 | `scripts/download_data.py` | Downloads from NOMAD, resumable, checks file sizes. |
 | `scripts/check_data.py` | Checks the data against `scripts/expected_inventory.csv`; writes masks and overlays. |
 | `scripts/common.py` | Settings lookup and the data rules (crop, mask threshold, pixel size from OME-XML). |
 | `scripts/expected_inventory.csv` | Per image: files, pixel size (nm), overlap group, organizer mask pixel count. |
-| `docs/` | Challenge text and the data-prep plan. |
-| `data/` | The NOMAD data (git-ignored, only its README is tracked). |
+| `bm/` | Detector package: `io`, `folds`, `labels`, `sam` (shared); `unet/` (U-Net); `forest`, `features`, `ridges` (forest + auto-context); `centreline` (evaluation). |
+| `scripts/train_unet.py` | U-Net CLI: `logo`, `final`, `predict`, `evaluate`, `eval-manual`, `predict-tiles`. |
+| `scripts/train_forest.py` | Forest + auto-context CLI: `samples`, `stage1`, `stage2`, `final`, `predict`, `evaluate`, `all`. |
+| `scripts/make_sam_context.py` | Optional SAM class maps (air, red cells, nuclei...) used as negatives / removal by both detectors. |
+| `scripts/package_models.py` | Zips trained models from `outputs/` for a GitHub Release (models are never committed). |
+| `docs/` | Challenge text, the data-prep plan, [UNET_FOREST.md](docs/UNET_FOREST.md) (what the two detectors do, how to run, results). |
+| `data/` | The NOMAD data (git-ignored, only its README is tracked) and `data/manual_labels/` (hand-labelled ground-truth masks, tracked). |
+| `outputs/` | Generated maps, tables, models (git-ignored). |
 
 ## Data facts (verified)
 
@@ -47,6 +53,17 @@ native-resolution overlays to `outputs/check_data/`.
 
 Native resolution only, no resampling; every filter size in nm per image; split by overlap group; report against
 partial labels with that caveat; no patient or disease claims (one specimen); run heavy jobs one at a time.
+
+## Detectors
+
+Two per-pixel BM probability detectors at native resolution, both trained on the partial organizer masks (optionally plus the hand labels) and
+evaluated leave-one-overlap-group-out: a U-Net (`scripts/train_unet.py`) and a random forest with auto-context (`scripts/train_forest.py`).
+What they do, how to run them, runtimes and results with their caveats: [docs/UNET_FOREST.md](docs/UNET_FOREST.md).
+
+```bash
+python scripts/train_forest.py all --variant organizer     # CPU, about 30 min; held-out maps in outputs/forest/organizer/heldout
+python scripts/train_unet.py logo --variant soft_scale_aug # GPU, about 40 min; held-out maps in outputs/unet/runs/soft_scale_aug/probs
+```
 
 ## Workflow
 
