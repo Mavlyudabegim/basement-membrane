@@ -1,0 +1,3 @@
+# Your own settings, git-ignored. Copy to config.local.toml and edit.
+# data_dir = "D:/hackathon/data"
+# sam_checkpoint = "C:/Users/you/.cache/sam/sam_vit_b_01ec64.pth"

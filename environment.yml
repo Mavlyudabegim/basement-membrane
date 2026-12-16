@@ -1,0 +1,12 @@
+# conda env create -f environment.yml && conda activate basement-gpu
+# GPU: after creating, swap in the CUDA build:  pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+name: basement-gpu
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
+      - torch==2.11.0
+      - torchvision==0.26.0
+      - -r requirements.txt

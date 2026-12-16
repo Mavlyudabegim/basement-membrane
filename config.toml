@@ -1,0 +1,9 @@
+# Shared defaults. Do NOT put your own absolute paths here:
+# copy to config.local.toml (git-ignored) or set the env vars BM_DATA_DIR / BM_SAM_CHECKPOINT.
+
+# Folder with the NOMAD data (TEM_TIF_files/, "SBFSEM TIF_Files"/, TEM_nxs_files/, SEM_nxs_files/).
+# Fill it with:  python scripts/download_data.py
+data_dir = "data"
+
+# SAM ViT-B weights, only for the SAM context stage (work/sam).
+sam_checkpoint = "~/.cache/sam/sam_vit_b_01ec64.pth"

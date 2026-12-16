@@ -1,0 +1,52 @@
+"""Shared helpers for the scripts: settings and the minimal data rules. No absolute paths anywhere.
+
+Settings lookup (first hit wins), per key:
+  1. environment variable (BM_DATA_DIR, BM_SAM_CHECKPOINT)
+  2. config.local.toml in the repo root (git-ignored, your own machine)
+  3. config.toml in the repo root (committed defaults)
+Relative paths are resolved against the repo root.
+"""
+import os, re, tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+_ENV = {"data_dir": "BM_DATA_DIR", "sam_checkpoint": "BM_SAM_CHECKPOINT"}
+
+TEM_CROP_ROWS = 2048      # TEM originals are 2099x2048: rows 0-2047 image, then a black line and the data bar
+MASK_THRESH = 30          # organizer mask = R - max(G,B) > 30 on the annotated RGB twin
+
+
+def _load():
+    cfg = {}
+    for name in ("config.toml", "config.local.toml"):
+        f = ROOT / name
+        if f.exists():
+            with open(f, "rb") as fh:
+                cfg.update(tomllib.load(fh))
+    return cfg
+
+
+def cfg_path(key, default=None):
+    v = os.environ.get(_ENV.get(key, ""), "") or _load().get(key) or default
+    if v in (None, ""):
+        return None
+    p = Path(v).expanduser()
+    return p if p.is_absolute() else ROOT / p
+
+
+def data_dir():
+    return cfg_path("data_dir", "data")
+
+
+def tem_pixel_nm(tif_path):
+    """Pixel size in nm from the OME-XML in the ORIGINAL TEM TIF (it varies per image, 2.55-25.7 nm)."""
+    import tifffile
+    with tifffile.TiffFile(tif_path) as t:
+        d = t.pages[0].tags["ImageDescription"].value
+    return float(re.search(r'PhysicalSizeX="([0-9.eE+-]+)"', d).group(1))
+
+
+def mask_from_rgb(rgb, thresh=MASK_THRESH):
+    import numpy as np
+    rgb = rgb.astype(np.int16)
+    return (rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2])) > thresh

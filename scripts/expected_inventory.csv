@@ -1,0 +1,54 @@
+name,modality,orig_file,ann_file,pixel_nm,overlap_group,mask_px
+Os80_IIb_01,TEM,Os80_IIb_01.TIF,,19.9796,0,
+Os80_IIb_02,TEM,Os80_IIb_02.TIF,,4.1879,0,
+Os80_IIb_03,TEM,Os80_IIb_03.TIF,,4.1879,0,
+Os80_IIb_04,TEM,Os80_IIb_04.TIF,,4.1879,0,
+Os80_IIb_05,TEM,Os80_IIb_05.TIF,Os80_IIb_05_Basallamina.tif,15.61,0,61657
+Os80_IIb_06,TEM,Os80_IIb_06.TIF,,4.1879,0,
+Os80_IIb_07,TEM,Os80_IIb_07.TIF,,4.1879,0,
+Os80_IIb_08,TEM,Os80_IIb_08.TIF,,5.5103,0,
+Os80_IIb_09,TEM,Os80_IIb_09.TIF,,5.5103,0,
+Os80_IIb_10,TEM,Os80_IIb_10.TIF,,19.9796,0,
+Os80_IIb_11,TEM,Os80_IIb_11.TIF,Os80_IIb_11_Basallamina.tif,5.5103,0,63571
+Os80_IIb_12,TEM,Os80_IIb_12.TIF,,5.5103,0,
+Os80_IIb_13,TEM,Os80_IIb_13.TIF,,5.5103,0,
+Os80_IIb_14,TEM,Os80_IIb_14.TIF,,5.5103,0,
+Os80_IIb_15,TEM,Os80_IIb_15.TIF,,5.5103,0,
+Os80_IIb_16,TEM,Os80_IIb_16.TIF,,2.5475,0,
+Os80_IIb_17,TEM,Os80_IIb_17.TIF,Os80_IIb_17_Basallamina.tif,3.377,0,45318
+Os80_IIb_18,TEM,Os80_IIb_18.TIF,,3.377,0,
+Os80_IIb_19,TEM,Os80_IIb_19.TIF,,5.5103,3,
+Os80_IIb_20,TEM,Os80_IIb_20.TIF,,5.5103,3,
+Os80_IIb_21,TEM,Os80_IIb_21.TIF,,3.377,3,
+Os80_IIb_22,TEM,Os80_IIb_22.TIF,,3.377,3,
+Os80_IIb_23,TEM,Os80_IIb_23.TIF,,3.377,3,
+Os80_IIb_24,TEM,Os80_IIb_24.TIF,,3.377,4,
+Os80_IIb_25,TEM,Os80_IIb_25.TIF,,3.377,4,
+Os80_IIb_26,TEM,Os80_IIb_26.TIF,Os80_IIb_26_Basallamina.tif,3.377,4,136867
+Os80_IIb_27,TEM,Os80_IIb_27.TIF,,5.5103,6,
+Os80_IIb_28,TEM,Os80_IIb_28.TIF,Os80_IIb_28_Basallmina.tif,5.5103,7,168336
+Os80_IIb_29,TEM,Os80_IIb_29.TIF,,5.5103,5,
+Os80_IIb_30,TEM,Os80_IIb_30.TIF,,5.5103,5,
+Os80_IIb_31,TEM,Os80_IIb_31.TIF,,5.5103,5,
+Os80_IIb_32,TEM,Os80_IIb_32.TIF,,25.7349,1,
+Os80_IIb_33,TEM,Os80_IIb_33.TIF,,15.61,1,
+Os80_IIb_34,TEM,Os80_IIb_34.TIF,,7.3451,1,
+Os80_IIb_35,TEM,Os80_IIb_35.TIF,,4.1879,1,
+Os80_IIb_36,TEM,Os80_IIb_36.TIF,,4.1879,1,
+Os80_IIb_37,TEM,Os80_IIb_37.TIF,,5.5103,1,
+Os80_IIb_38,TEM,Os80_IIb_38.TIF,Os80_IIb_38_Basallamina.tif,5.5103,1,36682
+Os80_IIb_39,TEM,Os80_IIb_39.TIF,Os80_IIb_39_Basallamina.tif,5.5103,1,55942
+Os80_IIb_40,TEM,Os80_IIb_40.TIF,,12.1329,2,
+Os80_IIb_41,TEM,Os80_IIb_41.TIF,,12.1329,2,
+Os80_IIb_42,TEM,Os80_IIb_42.TIF,,4.1879,2,
+Os80_IIb_43,TEM,Os80_IIb_43.TIF,,5.5103,2,
+Os80_IIb_44,TEM,Os80_IIb_44.TIF,Os80_IIb_44_Basallamina.tif,3.377,2,174223
+Os80_IIb_45,TEM,Os80_IIb_45.TIF,,3.377,2,
+Os80_IIb_46,TEM,Os80_IIb_46.TIF,Os80_IIb_46_Basallamina.tif,3.377,2,103543
+SBF_0025,SBF,03_Image sequence sorted_Hackathon0025.tif,,7.0,serial,
+SBF_0026,SBF,03_Image sequence sorted_Hackathon0026.tif,,7.0,serial,
+SBF_0027,SBF,03_Image sequence sorted_Hackathon0027.tif,,7.0,serial,
+SBF_0028,SBF,03_Image sequence sorted_Hackathon0028.tif,,7.0,serial,
+SBF_0029,SBF,03_Image sequence sorted_Hackathon0029.tif,,7.0,serial,
+SBF_0030,SBF,03_Image sequence sorted_Hackathon0030.tif,,7.0,serial,
+SBF_0031,SBF,03_Image sequence sorted_Hackathon0031.tif,03_Image sequence sorted_Hackathon0031_Basalamina.tif,7.0,serial,136178

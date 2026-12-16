@@ -1,0 +1,17 @@
+# Python 3.12. Install torch/torchvision first from the PyTorch index (cu128 or cpu), see README.md.
+numpy==2.5.4
+scipy==1.18.1
+scikit-image==0.26.0
+scikit-learn==1.10.0
+pillow==13.0.0
+matplotlib==3.11.2
+pandas==3.1.2
+joblib==1.6.0
+opencv-python==5.1.0.95
+tifffile==2026.12.12
+h5py==3.16.0
+networkx==3.7
+segment-anything==1.0
+xgboost==3.4.1
+# optional: labelling viewer
+# napari[pyqt6]==0.10.0

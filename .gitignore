@@ -1,0 +1,64 @@
+# main holds setup, scripts and docs. Data, models and generated outputs never go into git.
+
+# Challenge data (download with scripts/download_data.py); keep only the placeholder README
+/data/*
+!/data/README.md
+/TEM_TIF_files/
+/SBFSEM TIF_Files/
+/TEM_nxs_files/
+/SEM_nxs_files/
+*.nxs
+*.tif
+*.TIF
+*.pdf
+
+# Your machine's settings
+config.local.toml
+.env
+
+# Generated outputs, arrays, models (models go to a GitHub Release)
+/outputs/
+/work/
+*.npy
+*.npz
+*.png
+*.jpg
+*.pkl
+*.pt
+*.pth
+*.pth.tar
+*.joblib
+*.part
+*.ora
+*.ora~
+
+# Figures referenced from the docs
+!docs/*.jpg
+!docs/*.png
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Envs, editors, OS
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+__MACOSX/
+Thumbs.db
+desktop.ini
+
+# data: keep only the README
+data/*
+!data/README.md
+
+outputs/
+config.local.toml
+*.tif
+*.TIF
+*.npy
+*.pt
+*.pth
