@@ -17,10 +17,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np, pandas as pd                       # noqa: E402
-import tifffile                                        # noqa: E402
 from PIL import Image                                  # noqa: E402
 from scipy import ndimage as ndi                       # noqa: E402
-from common import ROOT, TEM_CROP_ROWS, data_dir, tem_pixel_nm, mask_from_rgb   # noqa: E402
+from common import ROOT, TEM_CROP_ROWS, data_dir, tem_pixel_nm, mask_from_rgb, read_tif   # noqa: E402
 
 SUBDIR = {"TEM": "TEM_TIF_files", "SBF": "SBFSEM TIF_Files"}
 RAW_SHAPE = {"TEM": (2099, 2048), "SBF": (4068, 4638)}
@@ -63,7 +62,7 @@ def main():
         if not present[r.name]:
             continue
         f = data / SUBDIR[r.modality] / r.orig_file
-        img = tifffile.imread(f)
+        img = read_tif(f)
         if img.shape != RAW_SHAPE[r.modality] or img.dtype != np.uint8:
             bad_shape.append(f"{r.name}{img.shape}{img.dtype}")
             continue
@@ -74,7 +73,7 @@ def main():
         if not r.has_mask or not (data / SUBDIR[r.modality] / r.ann_file).exists():
             continue
         img = crop(r.modality, img)
-        rgb = crop(r.modality, tifffile.imread(data / SUBDIR[r.modality] / r.ann_file))
+        rgb = crop(r.modality, read_tif(data / SUBDIR[r.modality] / r.ann_file))
         m = mask_from_rgb(rgb)
         if int(m.sum()) != int(r.mask_px):
             bad_mask.append(f"{r.name}:{int(m.sum())}!={int(r.mask_px)}")
