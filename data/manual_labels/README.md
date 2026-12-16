@@ -1,5 +1,8 @@
 # Hand-labelled BM masks (23 tiles, 1024 x 1024 px, native resolution)
 
+Ground truth made by hand for this project. Tracked in git as the one exception to "never commit data" (see the
+main README): masks only, no image data. The images come from NOMAD (`scripts/download_data.py`).
+
 One `<tile_id>.npz` per tile, painted by hand in Krita (BM / clearly-not-BM; unpainted = unknown, ignore in training).
 Tile ids: `<split>_<image>_y<y0>_x<x0>`, e.g. `ann_05_y768_x896` = image Os80_IIb_05, rows 768-1791, cols 896-1919.
 

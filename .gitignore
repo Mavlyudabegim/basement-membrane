@@ -63,6 +63,6 @@ config.local.toml
 *.pt
 *.pth
 
-# Hand-labelled training masks (branch manually-labeled-training-data): small npz, tracked on purpose
+# Exception to "never commit data": hand-labelled ground-truth masks (npz, masks only, no images)
 !/data/manual_labels/
 !/data/manual_labels/*.npz
