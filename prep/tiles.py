@@ -1,7 +1,8 @@
 """Crops for training and overlapping tiles for inference, at native resolution.
 
 Training:  random_crops(target, n=16, size=512)   -> list of (y, x) top-left corners, half of them centred on
-           a positive pixel so the network sees enough membrane; the rest anywhere in the image.
+           a positive pixel so the network sees enough membrane; the rest centred on any labelled pixel
+           (target 0 or 1), so crops never fall in regions that are entirely "ignore".
 Inference: grid = tile_grid(image.shape, size=512, overlap=64); predict each tile; stitch(preds, grid, shape)
            averages the overlaps with a weight that fades towards tile edges, so seams do not show.
 """
@@ -12,20 +13,20 @@ def _clip_corner(y, x, shape, size):
     return int(min(max(y, 0), shape[0] - size)), int(min(max(x, 0), shape[1] - size))
 
 
-def random_crops(target, n=16, size=512, positive_fraction=0.5, positive_value=1, rng=None):
+def random_crops(target, n=16, size=512, positive_fraction=0.5, ignore_value=255, rng=None):
     rng = np.random.default_rng(rng)
     h, w = target.shape
     if h < size or w < size:
         raise ValueError(f"image {target.shape} smaller than crop size {size}")
-    pos = np.argwhere(target == positive_value)
+    pos = np.argwhere(target == 1)
+    labelled = np.argwhere(target != ignore_value)
+    if len(labelled) == 0:
+        raise ValueError("target has no labelled pixels")
     corners = []
     for _ in range(n):
-        if len(pos) and rng.random() < positive_fraction:
-            cy, cx = pos[rng.integers(len(pos))]
-            y, x = cy - size // 2, cx - size // 2
-        else:
-            y, x = rng.integers(0, h - size + 1), rng.integers(0, w - size + 1)
-        corners.append(_clip_corner(y, x, (h, w), size))
+        pool = pos if len(pos) and rng.random() < positive_fraction else labelled
+        cy, cx = pool[rng.integers(len(pool))]
+        corners.append(_clip_corner(cy - size // 2, cx - size // 2, (h, w), size))
     return corners
 
 

@@ -1,30 +1,35 @@
 """Load one image with its labels and its pixel size. Native resolution only: no resizing, no CLAHE.
 
     from prep import dataset
-    img, mask, px = dataset.load("Os80_IIb_17")                    # uint8 image, uint8 mask, nm per pixel
-    img, mask, px = dataset.load("Os80_IIb_17", normalize=True)    # float32 image in [0, 1] (just /255)
+    img, labels, px = dataset.load("Os80_IIb_17")                  # uint8 image, dict of label maps, nm per pixel
+    img, labels, px = dataset.load("Os80_IIb_17", normalize=True)  # float32 image in [0, 1] (just /255)
 
-The mask combines every label we have for that image (uint8):
-    1 = basement membrane (organizer red paint OR teammate red paint)
-    0 = not marked. NOT the same as "not BM": the organizers only marked ~70 % of the BM they could see.
+`labels` holds bool maps on the cropped image grid (2048 x 2048 for TEM):
+    organizer   the organizers' red paint (a band ~80-120 nm wide). Partial: ~70 % of visible BM is marked.
+    bm_skel     teammate's BM centrelines (1 px), from the hand-labelled tiles
+    notbm       teammate's "sure not BM", already 80 nm away from any BM centreline
+    tile_area   where teammate tiles lie (inside a tile, unpainted still means "unknown")
+Anything not marked is unknown, NOT "not BM".
 
-Teammate labels: red paint on a copy of the original image, saved as
-    data/labels_manual/<name>_Basallamina.tif      (same name pattern as the organizers' files)
-read with the organizers' rule R - max(G,B) > 30. The file may keep the data bar (2099 rows) or be cropped
-to 2048 rows. Check new files with: python scripts/validate_labels.py
+Teammate labels: data/manual_labels/<tile_id>.npz, one per 1024 x 1024 tile, tracked in git
+(format in data/manual_labels/README.md). Tile ids: <split>_<NN>_y<y0>_x<x0>, split = ann / train / test.
+Tiles of split "test" are the blind test set: load(..., allow_test=False) refuses those images.
 """
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
 from common import TEM_CROP_ROWS, data_dir, mask_from_rgb, read_tif, tem_pixel_nm   # noqa: E402
 
 SUBDIR = {"TEM": "TEM_TIF_files", "SBF": "SBFSEM TIF_Files"}
 SBF_PIXEL_NM = 7.0
-INVENTORY = Path(__file__).resolve().parent.parent / "scripts" / "expected_inventory.csv"
+INVENTORY = ROOT / "scripts" / "expected_inventory.csv"
+MANUAL_DIR = ROOT / "data" / "manual_labels"
 
 
 def inventory():
@@ -45,28 +50,47 @@ def _row(name):
     return hit.iloc[0]
 
 
+def full_name(image):
+    """'05', 5 or 'Os80_IIb_05' -> 'Os80_IIb_05'."""
+    s = str(image)
+    return s if s.startswith("Os80_IIb_") else f"Os80_IIb_{int(s):02d}"
+
+
 def crop(modality, a):
     """TEM: keep rows 0-2047 (drop the black line and the data bar). SBF-SEM: nothing to crop."""
     return a[:TEM_CROP_ROWS] if modality == "TEM" else a
 
 
-def manual_dir():
-    return data_dir() / "labels_manual"
+def image_shape(name):
+    return (TEM_CROP_ROWS, 2048) if _row(name).modality == "TEM" else (4068, 4638)
 
 
-def manual_label_file(name):
-    """Path of the teammate label for this image, or None."""
-    p = manual_dir() / f"{name}_Basallamina.tif"
-    return p if p.exists() else None
+# ---------- teammate tiles ----------
+
+def read_tile(path):
+    """One .npz tile -> dict with bm, bm_skel, notbm (bool 1024 x 1024), meta (dict), id, image."""
+    with np.load(path) as z:
+        t = {k: z[k].astype(bool) for k in ("bm", "bm_skel", "notbm")}
+        t["meta"] = json.loads(str(z["meta"]))
+    t["id"] = Path(path).stem
+    t["image"] = full_name(t["meta"]["image"])
+    return t
 
 
-def read_red_paint(path, modality="TEM"):
-    """Red-paint TIF -> bool mask on the cropped image grid (R - max(G,B) > 30)."""
-    rgb = read_tif(path)
-    if rgb.ndim != 3 or rgb.shape[2] < 3:
-        raise ValueError(f"{Path(path).name}: expected an RGB image with red paint, got shape {rgb.shape}")
-    return crop(modality, mask_from_rgb(rgb[..., :3]))
+def all_tiles():
+    return [read_tile(p) for p in sorted(MANUAL_DIR.glob("*.npz"))]
 
+
+def tiles_for(name):
+    return [t for t in all_tiles() if t["image"] == name]
+
+
+def test_images():
+    """Images that carry a blind-test tile: never train on them."""
+    return sorted({t["image"] for t in all_tiles() if t["meta"]["split"] == "test"})
+
+
+# ---------- loading ----------
 
 def load_image(name, normalize=False, stretch=False):
     """Original grey image (never the annotated twin), data bar cropped.
@@ -87,30 +111,36 @@ def pixel_size_nm(name):
     return SBF_PIXEL_NM if r.modality == "SBF" else tem_pixel_nm(data_dir() / SUBDIR[r.modality] / r.orig_file)
 
 
-def load_mask(name, shape=None):
-    """Combined label map: 1 = BM (organizer OR teammate), 0 = not marked. All zero if nothing is labelled."""
+def organizer_mask(name):
+    """Organizers' red paint (R - max(G,B) > 30) as bool, or all False if the image has none."""
     r = _row(name)
-    parts = []
-    if isinstance(r.ann_file, str):
-        parts.append(read_red_paint(data_dir() / SUBDIR[r.modality] / r.ann_file, r.modality))
-    if manual_label_file(name):
-        parts.append(read_red_paint(manual_label_file(name), r.modality))
-    if shape is None:
-        shape = (TEM_CROP_ROWS, 2048) if r.modality == "TEM" else (4068, 4638)
-    mask = np.zeros(shape, np.uint8)
-    for p in parts:
-        if p.shape != tuple(shape):
-            raise ValueError(f"{name}: label of shape {p.shape} does not match image {tuple(shape)}")
-        mask[p] = 1
-    return mask
+    if not isinstance(r.ann_file, str):
+        return np.zeros(image_shape(name), bool)
+    return crop(r.modality, mask_from_rgb(read_tif(data_dir() / SUBDIR[r.modality] / r.ann_file)))
+
+
+def load_labels(name, allow_test=False):
+    """All labels of one image as full-size bool maps (see module docstring)."""
+    shape = image_shape(name)
+    labels = {"organizer": organizer_mask(name)}
+    for k in ("bm_skel", "notbm", "tile_area"):
+        labels[k] = np.zeros(shape, bool)
+    for t in tiles_for(name):
+        if t["meta"]["split"] == "test" and not allow_test:
+            raise PermissionError(f"{name} has a blind-test tile ({t['id']}); use allow_test=True for evaluation only")
+        y, x = int(t["meta"]["y0"]), int(t["meta"]["x0"])
+        h, w = t["bm"].shape
+        labels["bm_skel"][y:y + h, x:x + w] |= t["bm_skel"]
+        labels["notbm"][y:y + h, x:x + w] |= t["notbm"]
+        labels["tile_area"][y:y + h, x:x + w] = True
+    labels["notbm"] &= ~labels["organizer"]          # organizer paint wins over a teammate "not BM"
+    return labels
 
 
 def has_labels(name):
-    r = _row(name)
-    return isinstance(r.ann_file, str) or manual_label_file(name) is not None
+    return isinstance(_row(name).ann_file, str) or bool(tiles_for(name))
 
 
-def load(name, normalize=False, stretch=False):
-    """-> (image, mask, pixel_nm) for one image name such as 'Os80_IIb_17' or 'SBF_0031'."""
-    img = load_image(name, normalize=normalize, stretch=stretch)
-    return img, load_mask(name, img.shape), pixel_size_nm(name)
+def load(name, normalize=False, stretch=False, allow_test=False):
+    """-> (image, labels, pixel_nm) for one image name such as 'Os80_IIb_17'."""
+    return load_image(name, normalize, stretch), load_labels(name, allow_test), pixel_size_nm(name)
