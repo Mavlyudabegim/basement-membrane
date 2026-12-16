@@ -1,4 +1,4 @@
-# Basement membrane segmentation in lung TEM (challenge 1.12)
+# Basement membrane segmentation in lung TEM (challenge 1.11)
 
 ML in Microscopy Hackathon 2026, challenge by Charité. We find basement membranes in TEM images of human lung
 alveolar septa, then subdivide and measure them in nm. The organizers' text is in [docs/CHALLENGE.md](docs/CHALLENGE.md).
@@ -51,4 +51,5 @@ partial labels with that caveat; no patient or disease claims (one specimen); ru
 ## Workflow
 
 `main` stays small and runnable. Work on branches, open a PR, merge when `python scripts/check_data.py` passes.
-Never commit data, models or large images.
+Never commit data, models or large images. One exception: the hand-labelled ground-truth masks in
+`data/manual_labels/` (small npz, masks only, no image data).
