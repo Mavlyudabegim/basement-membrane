@@ -51,4 +51,5 @@ partial labels with that caveat; no patient or disease claims (one specimen); ru
 ## Workflow
 
 `main` stays small and runnable. Work on branches, open a PR, merge when `python scripts/check_data.py` passes.
-Never commit data, models or large images.
+Never commit data, models or large images. One exception: the hand-labelled ground-truth masks in
+`data/manual_labels/` (small npz, masks only, no image data).

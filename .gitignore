@@ -62,3 +62,7 @@ config.local.toml
 *.npy
 *.pt
 *.pth
+
+# Exception to "never commit data": hand-labelled ground-truth masks (npz, masks only, no images)
+!/data/manual_labels/
+!/data/manual_labels/*.npz
