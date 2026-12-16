@@ -111,7 +111,7 @@ def test_target_sizes_are_in_nm(px):
     assert abs((pos_rows.max() - pos_rows.min()) * px - 30) <= 2 * px     # ~30 nm wide core
     neg_rows = np.flatnonzero(col == targets.NEG)
     d = np.abs(neg_rows - 200) * px                                        # nm from the centreline
-    assert d.min() >= band_nm / 2 + 10 - px and d.max() <= band_nm / 2 + 200 + px
+    assert d.min() >= band_nm / 2 + 10 - px and d.max() <= band_nm / 2 + 80 + px      # ring 10-80 nm
     assert t[5, 5] == targets.IGNORE and t[200, 200 - 1] == targets.POS
     assert set(np.unique(t)) <= {0, 1, 255}
 
@@ -172,3 +172,54 @@ def test_validate_labels(data):
     assert V.validate(folder / "train_14_y0_x0.npz")[0] == "FAIL"
     (folder / "ann_11_y0_x0.npz").rename(folder / "ann_12_y0_x0.npz")       # name and meta disagree
     assert V.validate(folder / "ann_12_y0_x0.npz")[0] == "FAIL"
+
+
+def _band(shape=(300, 400), rows=(140, 161), cols=(100, 300)):
+    m = np.zeros(shape, bool)
+    m[rows[0]:rows[1], cols[0]:cols[1]] = True
+    return m
+
+
+def test_ring_does_not_cap_stroke_ends():
+    t = targets.make_target(_band(), 5.0)                   # stroke ends at columns 100 and 300
+    assert (t[:, 120:280] == targets.NEG).any()               # ring along the sides
+    assert not (t[130:171, 300:330] == targets.NEG).any()     # nothing beyond the right end
+    assert not (t[130:171, 70:100] == targets.NEG).any()      # nothing beyond the left end
+
+
+def test_ring_width_is_configurable():
+    narrow = targets.make_target(_band(), 5.0)
+    wide = targets.make_target(_band(), 5.0, ring_out_nm=200)
+    assert (wide == targets.NEG).sum() > 2 * (narrow == targets.NEG).sum()
+
+
+def test_hollow_stroke_gives_one_centreline():
+    m = _band(rows=(130, 171))
+    m[136:165, 110:290] = False                               # outline only: two parallel edges, joined at the ends
+    skel = targets.organizer_centreline(m, 5.0)
+    rows = np.flatnonzero(skel[:, 200])
+    assert len(rows) == 1 and abs(rows[0] - 150) <= 2
+
+
+def test_short_spurs_are_pruned():
+    m = _band()
+    m[161:166, 200:203] = True                                # 25 nm bump on the side
+    skel = targets.organizer_centreline(m, 5.0)
+    assert not skel[155:, :].any()                            # no branch running into the bump
+    assert skel[150, 120:280].all()
+
+
+def test_organizer_line_dropped_where_teammate_marked_same_membrane():
+    band = _band()
+    team = np.zeros(band.shape, bool)
+    team[155, 100:300] = True                                 # teammate line 25 nm off the organizer centre
+    t = targets.make_target({"organizer": band, "bm_skel": team}, 5.0)
+    rows = np.flatnonzero(t[:, 200] == targets.POS)
+    assert rows.min() >= 155 - 3 and rows.max() <= 155 + 3   # one line, the teammate's
+
+
+def test_long_branches_are_kept():
+    m = _band()
+    m[161:230, 195:206] = True                                # 350 nm branch going down from the stroke
+    skel = targets.organizer_centreline(m, 5.0)
+    assert skel[200:225, 195:206].any()

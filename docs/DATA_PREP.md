@@ -23,7 +23,7 @@ Run `validate_labels.py` after every new batch of tiles.
 ```python
 from prep import dataset, targets, tiles, splits
 img, labels, px = dataset.load("Os80_IIb_17", normalize=True)  # float32 [0,1]; labels = dict of bool maps; nm/px
-t = targets.make_target(labels, px)     # 1 = BM centreline ~30 nm; 0 = ring 10-200 nm + teammate notbm; 255 = ignore
+t = targets.make_target(labels, px)     # 1 = BM centreline ~30 nm; 0 = ring 10-80 nm (sides only) + teammate notbm; 255 = ignore
 corners = tiles.random_crops(t, n=16, size=512)                # half centred on BM, the rest on labelled pixels
 grid = tiles.tile_grid(img.shape, size=512, overlap=64)        # inference tiles; tiles.stitch(...) puts them back
 train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read splits.csv
@@ -35,5 +35,6 @@ train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read sp
   {29-31} have no organizer labels and are "blind": a final check only, never training.
 - Images with a blind-test tile (20, 22, 27, 30) never train, in any fold.
 - Unmarked pixels are ignored, never used as "not BM". Negatives are the ring next to an organizer-marked BM and
-  the teammate's notbm. A negative never overrides a positive.
+  the teammate's notbm. The ring is 10-80 nm (make_target(..., ring_out_nm=...)) and never caps stroke ends.
+  Where the teammate and the organizers marked the same membrane, only the teammate's line is used.
 - The loss must skip pixels with target 255.
