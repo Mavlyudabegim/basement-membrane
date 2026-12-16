@@ -1,7 +1,7 @@
 """Shared helpers for the scripts: settings and the minimal data rules. No absolute paths anywhere.
 
 Settings lookup (first hit wins), per key:
-  1. environment variable (BM_DATA_DIR, BM_SAM_CHECKPOINT)
+  1. environment variable (BM_DATA_DIR, BM_SAM_CHECKPOINT, BM_OUT_DIR, BM_SCRATCH_DIR, BM_SAM_CONTEXT_DIR, BM_MANUAL_LABELS_DIR)
   2. config.local.toml in the repo root (git-ignored, your own machine)
   3. config.toml in the repo root (committed defaults)
 Relative paths are resolved against the repo root.
@@ -10,7 +10,8 @@ import os, re, tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-_ENV = {"data_dir": "BM_DATA_DIR", "sam_checkpoint": "BM_SAM_CHECKPOINT"}
+_ENV = {"data_dir": "BM_DATA_DIR", "sam_checkpoint": "BM_SAM_CHECKPOINT", "out_dir": "BM_OUT_DIR",
+        "scratch_dir": "BM_SCRATCH_DIR", "sam_context_dir": "BM_SAM_CONTEXT_DIR", "manual_labels_dir": "BM_MANUAL_LABELS_DIR"}
 
 TEM_CROP_ROWS = 2048      # TEM originals are 2099x2048: rows 0-2047 image, then a black line and the data bar
 MASK_THRESH = 30          # organizer mask = R - max(G,B) > 30 on the annotated RGB twin
@@ -50,3 +51,22 @@ def mask_from_rgb(rgb, thresh=MASK_THRESH):
     import numpy as np
     rgb = rgb.astype(np.int16)
     return (rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2])) > thresh
+
+
+def out_dir():
+    """Generated results (maps, small tables, trained models). Git-ignored."""
+    return cfg_path("out_dir", "outputs")
+
+
+def scratch_dir():
+    """Big caches (training samples, per-image label arrays, intermediate maps). Defaults to <out_dir>/scratch."""
+    return cfg_path("scratch_dir") or out_dir() / "scratch"
+
+
+def sam_context_dir():
+    """Folder with the SAM class maps cm_NN.npy (see scripts/make_sam_context.py). May not exist: then SAM context is skipped."""
+    return cfg_path("sam_context_dir", "outputs/sam_context")
+
+
+def manual_labels_dir():
+    return cfg_path("manual_labels_dir", "data/manual_labels")

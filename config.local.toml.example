@@ -1,3 +1,7 @@
 # Your own settings, git-ignored. Copy to config.local.toml and edit.
 # data_dir = "D:/hackathon/data"
 # sam_checkpoint = "C:/Users/you/.cache/sam/sam_vit_b_01ec64.pth"
+# out_dir = "D:/hackathon/outputs"
+# scratch_dir = "D:/hackathon/scratch"           # big caches; a local, non-synced disk is best
+# sam_context_dir = "D:/hackathon/sam_context"
+# manual_labels_dir = "data/manual_labels"
