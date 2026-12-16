@@ -6,8 +6,13 @@ Settings lookup (first hit wins), per key:
   3. config.toml in the repo root (committed defaults)
 Relative paths are resolved against the repo root.
 """
-import os, re, tomllib
+import logging, os, re, tomllib
 from pathlib import Path
+
+# The organizers' TIFs have a broken private tag (40100) and OME-XML that describes the cropped 2048x2048 image
+# while the file stores 2099x2048 (with the data bar). tifffile reads the pixels correctly but logs two or three
+# warnings per file. They are harmless, so hide them; we parse the pixel size from the OME-XML ourselves.
+logging.getLogger("tifffile").setLevel(logging.CRITICAL)
 
 ROOT = Path(__file__).resolve().parent.parent
 _ENV = {"data_dir": "BM_DATA_DIR", "sam_checkpoint": "BM_SAM_CHECKPOINT"}
@@ -41,7 +46,7 @@ def data_dir():
 def tem_pixel_nm(tif_path):
     """Pixel size in nm from the OME-XML in the ORIGINAL TEM TIF (it varies per image, 2.55-25.7 nm)."""
     import tifffile
-    with tifffile.TiffFile(tif_path) as t:
+    with tifffile.TiffFile(tif_path, is_ome=False) as t:
         d = t.pages[0].tags["ImageDescription"].value
     return float(re.search(r'PhysicalSizeX="([0-9.eE+-]+)"', d).group(1))
 
@@ -50,3 +55,9 @@ def mask_from_rgb(rgb, thresh=MASK_THRESH):
     import numpy as np
     rgb = rgb.astype(np.int16)
     return (rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2])) > thresh
+
+
+def read_tif(path):
+    """Full stored array of a TIF (no OME series interpretation, which would fail on the data bar)."""
+    import tifffile
+    return tifffile.imread(path, is_ome=False)

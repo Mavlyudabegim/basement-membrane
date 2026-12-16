@@ -1,22 +1,40 @@
-# Data preparation plan
+# data-prep branch: how to run it
 
-Owner: data preparation (role 2). Labelling is role 1, augmentation role 3.
+Everything works at native resolution with sizes in nm. Run from the repo root, in the `basement-gpu` env.
 
-## On main now
-- `scripts/download_data.py`: NOMAD download, resumable, size-checked.
-- `scripts/check_data.py`: one command after download; checks files, shapes, pixel sizes, mask counts and
-  alignment, writes the organizer masks (`data/masks/`) and overlays.
-- `config.toml` / `config.local.toml`: each person's data path without editing code.
+```bash
+python -m pytest -q                              # 12 tests on synthetic data, ~10 s
+python scripts/validate_labels.py --overlays     # check the hand-labelled tiles (outputs/labels_check/)
+python scripts/make_splits.py                    # splits.csv (commit it)
+python scripts/make_targets.py                   # data/targets/*.png + overlays in outputs/targets/
+python scripts/preview_tiles.py Os80_IIb_17      # what the training sampler sees (outputs/tiles/)
+```
 
-## Next
-1. Run the setup on the real data on your PC and fix anything that fails before teammates pull.
-2. `splits.csv` on main: image, overlap_group, fold, role (train / val / blind test), so every branch uses the
-   same folds. The groups with no organizer labels ({19-23}, {27}, {29-31}; labelling test tiles on 20, 22, 27, 30) are the blind test set.
-3. Labelling inputs for teammate 1: share the Krita tiles (`.ora`) as a GitHub Release asset; after each session
-   import the labels, paste them back onto the full image grid and check the overlays.
-4. Get manual labels into the training loader (with the model owner). Tiles on unannotated images share overlap
-   groups with annotated ones (e.g. image 08 with 05/11/17), so drop same-group labels in held-out folds.
-5. SAM context maps: the U-Net uses SAM "safe negatives" if they exist and silently skips them if not.
-   Regenerate and share them, or record that the team trains without them.
-6. Augmentation with role 3: zoom changes the effective pixel size, so the scale input must follow it;
-   intensity, flips and rotations are free.
+## Labels from the teammate
+
+Hand-labelled tiles in `data/manual_labels/<tile_id>.npz` (tracked in git; format in that folder's README).
+Each tile is 1024 x 1024 px at a known position (`meta` y0, x0) in the cropped image. `prep.dataset` pastes them
+onto the full image: `bm_skel` becomes positives, `notbm` (already 80 nm from any BM) becomes negatives, the rest
+of the tile stays "unknown". Tiles of split `test` (images 20, 22, 27, 30) are refused unless `allow_test=True`.
+Run `validate_labels.py` after every new batch of tiles.
+
+## In code
+
+```python
+from prep import dataset, targets, tiles, splits
+img, labels, px = dataset.load("Os80_IIb_17", normalize=True)  # float32 [0,1]; labels = dict of bool maps; nm/px
+t = targets.make_target(labels, px)     # 1 = BM centreline ~30 nm; 0 = ring 10-80 nm (sides only) + teammate notbm; 255 = ignore
+corners = tiles.random_crops(t, n=16, size=512)                # half centred on BM, the rest on labelled pixels
+grid = tiles.tile_grid(img.shape, size=512, overlap=64)        # inference tiles; tiles.stitch(...) puts them back
+train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read splits.csv
+```
+
+## Rules built in
+
+- Folds are whole overlap groups: G1 {01-18}, G2 {32-39}, G3 {40-46}, G4 {24-26}, G5 {28}. Groups {19-23}, {27} and
+  {29-31} have no organizer labels and are "blind": a final check only, never training.
+- Images with a blind-test tile (20, 22, 27, 30) never train, in any fold.
+- Unmarked pixels are ignored, never used as "not BM". Negatives are the ring next to an organizer-marked BM and
+  the teammate's notbm. The ring is 10-80 nm (make_target(..., ring_out_nm=...)) and never caps stroke ends.
+  Where the teammate and the organizers marked the same membrane, only the teammate's line is used.
+- The loss must skip pixels with target 255.
