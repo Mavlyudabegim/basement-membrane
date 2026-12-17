@@ -248,3 +248,48 @@ def test_augment_moves_image_and_target_together():
         assert set(np.unique(at)) == {0, 1, 255}                          # target codes untouched
         assert at.dtype == t.dtype and ai.dtype == img.dtype
     assert seen == set(range(8))                                          # every transform is used
+
+
+def _zoom_data():
+    rng = np.random.default_rng(1)
+    img = rng.integers(0, 256, (1200, 1200)).astype(np.uint8)
+    t = np.full(img.shape, 255, np.uint8)
+    t[595:600, 100:1100] = 1                       # thin band (5 px) through the middle
+    t[560:590, 100:1100] = 0
+    t[605:635, 100:1100] = 0
+    return img, t
+
+
+def test_zoom_off_is_a_plain_crop():
+    img, t = _zoom_data()
+    c = (344, 344)
+    a, b, px = tiles.zoom_crop(img, t, c, 512, 5.5, p=0.0, rng=0)
+    assert np.array_equal(a, tiles.crop(img, c, 512)) and np.array_equal(b, tiles.crop(t, c, 512)) and px == 5.5
+    assert tiles.random_scale(rng=0, p=0.0) == 1.0
+
+
+@pytest.mark.parametrize("scale", [0.7, 1.5, 2.0, 3.0])
+def test_zoom_pixel_size_shapes_and_codes(scale):
+    img, t = _zoom_data()
+    a, b, px = tiles.zoom_crop(img, t, (344, 344), 512, 5.5, scale=scale)
+    assert a.shape == b.shape == (512, 512) and a.dtype == img.dtype and b.dtype == t.dtype
+    n = min(int(round(512 * scale)), 1200)                         # region is capped at the image size
+    assert px == pytest.approx(5.5 * n / 512)                       # nm/px follows the zoom
+    assert set(np.unique(b)) <= {0, 1, 255}                          # target codes stay valid
+    assert (b == 1).any()                                            # the thin band survives zoom-out
+    rows = np.flatnonzero((b == 1).any(axis=1))                      # and stays in the middle, about 5/scale px thick
+    assert abs(rows.mean() - 255.5) < 4 and len(rows) <= int(np.ceil(5 / scale)) + 2
+
+
+def test_zoom_region_is_clipped_to_the_image():
+    img, t = _zoom_data()
+    a, b, px = tiles.zoom_crop(img, t, (0, 0), 512, 3.38, scale=3.0)   # 1536 px wanted, image is 1200
+    assert a.shape == (512, 512) and px == pytest.approx(3.38 * 1200 / 512)
+
+
+def test_random_scale_range_and_rate():
+    s = np.array([tiles.random_scale(rng=i, p=0.5) for i in range(2000)])
+    zoomed = s[s != 1.0]
+    assert 0.4 < len(zoomed) / len(s) < 0.6
+    assert zoomed.min() >= 0.7 and zoomed.max() <= 3.0
+    assert np.mean(zoomed > 1) > 0.7                                 # mostly zoom-out, as in the U-Net

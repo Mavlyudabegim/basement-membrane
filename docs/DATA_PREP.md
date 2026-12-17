@@ -26,6 +26,8 @@ img, labels, px = dataset.load("Os80_IIb_17", normalize=True)  # float32 [0,1]; 
 t = targets.make_target(labels, px)     # 1 = BM centreline ~30 nm; 0 = ring 10-80 nm (sides only) + teammate notbm; 255 = ignore
 corners = tiles.random_crops(t, n=16, size=512)                # half centred on BM, the rest on labelled pixels
 x, y = tiles.augment(tiles.crop(img, corners[0], 512), tiles.crop(t, corners[0], 512))  # training only: random flip/rot90
+xi, yi, px_c = tiles.zoom_crop(img, t, corners[0], 512, px, p=0.5)   # training only: + random zoom 0.7-3x, new nm/px
+x, y = tiles.augment(xi, yi)                                          # then flip/rot90 as usual; feed px_c to the scale channel
 grid = tiles.tile_grid(img.shape, size=512, overlap=64)        # inference tiles; tiles.stitch(...) puts them back
 train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read splits.csv
 ```
@@ -40,4 +42,7 @@ train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read sp
   Where the teammate and the organizers marked the same membrane, only the teammate's line is used.
 - The loss must skip pixels with target 255.
 - Augmentation happens on the fly, per training crop, after `tiles.crop`: one of the 8 flips/90-degree rotations,
-  the same for image and target. No augmented copies on disk, no JPG, no resampling, never on eval/inference tiles.
+  the same for image and target. No augmented copies on disk, no JPG, never on eval/inference tiles.
+- Optional zoom (`tiles.zoom_crop`, off unless p > 0): the only resampling in the pipeline, and training only. It returns
+  the tile's new nm/px, which must go into the scale channel. Thin positives are kept when shrinking. Predictions,
+  evaluation and every thickness or length measurement stay at native resolution.
