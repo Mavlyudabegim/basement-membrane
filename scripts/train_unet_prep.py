@@ -15,6 +15,7 @@ image's own at inference), as docs/DATA_PREP.md asks. --zoom-p 0 gives the image
     python scripts/train_unet_prep.py logo            # 5 leave-one-group-out models + held-out maps + evaluation
     python scripts/train_unet_prep.py logo --folds G5 --iters 200   # quick check
     python scripts/train_unet_prep.py final           # model on all trainable images -> maps of the blind-test images
+    python scripts/train_unet_prep.py predict [--images 23 26]   # final.pt -> <out>/predict/<name>.npy for any TEM image
     python scripts/train_unet_prep.py figures [--compare DIR]   # PNGs of every map in probs/ (full resolution)
 
 Outputs in <out_dir>/unet_prep_zoom (unet_prep with --zoom-p 0): models/, probs/<name>.npy (float16), eval/, log.txt, figures/.
@@ -37,7 +38,7 @@ FOLDS = ["G1", "G2", "G3", "G4", "G5"]
 SIZE, OVERLAP = 512, 64
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("cmd", choices=["logo", "final", "figures"])
+ap.add_argument("cmd", choices=["logo", "final", "predict", "figures"])
 ap.add_argument("--folds", nargs="*", default=FOLDS)
 ap.add_argument("--iters", type=int, default=3000)
 ap.add_argument("--batch", type=int, default=8)
@@ -45,6 +46,8 @@ ap.add_argument("--lr", type=float, default=2e-3)
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--zoom-p", type=float, default=0.5, help="probability of a random zoom per crop (0 = off, image-only input)")
 ap.add_argument("--out", default=None)
+ap.add_argument("--images", nargs="*", default=None, help="predict: image names or numbers (default: all 46 TEM images)")
+ap.add_argument("--model", default=None, help="predict: checkpoint (default <out>/models/final.pt)")
 ap.add_argument("--compare", default=None, help="figures: folder of other <name>.npy maps for a side-by-side")
 a = ap.parse_args()
 
@@ -114,7 +117,7 @@ def train(names, out_path):
 
 
 @torch.no_grad()
-def predict(model, name):
+def predict(model, name, out=None):
     model.eval()
     img = dataset.load_image(name, normalize=True); px = dataset.pixel_size_nm(name)
     grid = tiles.tile_grid(img.shape, size=SIZE, overlap=OVERLAP); preds = []
@@ -123,7 +126,7 @@ def predict(model, name):
         with torch.autocast(device_type=DEV.type, dtype=torch.bfloat16, enabled=DEV.type == "cuda"):
             preds += list(torch.sigmoid(model(x).float())[:, 0].cpu().numpy())
     p = tiles.stitch(preds, grid, img.shape, size=SIZE, overlap=OVERLAP)
-    np.save(OUT / "probs" / f"{name}.npy", p.astype(np.float16))
+    np.save((out or OUT / "probs") / f"{name}.npy", p.astype(np.float16))
     model.train()
 
 
@@ -170,6 +173,15 @@ def figures():
 
 if a.cmd == "figures":
     figures(); sys.exit()
+if a.cmd == "predict":
+    ck = torch.load(a.model or OUT / "models" / "final.pt", map_location=DEV, weights_only=False)
+    n_in = ck["state"]["down.0.c1.weight"].shape[1]
+    assert (n_in == 2) == SCALE, f"checkpoint has {n_in} input channel(s): use --zoom-p {'0.5' if n_in == 2 else '0'}"
+    model = UNet(in_ch=n_in).to(DEV); model.load_state_dict(ck["state"])
+    out = OUT / "predict"; out.mkdir(parents=True, exist_ok=True)
+    for n in (a.images or dataset.names("TEM")):
+        n = dataset.full_name(n); t0 = time.time(); predict(model, n, out); log(f"  predict {n} ({time.time() - t0:.1f}s)")
+    sys.exit()
 sp = splits.make_splits()
 log(f"== {a.cmd} {json.dumps(vars(a))} device {DEV}")
 if a.cmd == "logo":

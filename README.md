@@ -36,7 +36,7 @@ native-resolution overlays to `outputs/check_data/`.
 | `scripts/train_forest.py` | Forest + auto-context CLI: `samples`, `stage1`, `stage2`, `final`, `predict`, `evaluate`, `all`. |
 | `scripts/make_sam_context.py` | Optional SAM class maps (air, red cells, nuclei...) used as negatives / removal by both detectors. |
 | `scripts/package_models.py` | Zips trained models from `outputs/` for a GitHub Release (models are never committed). |
-| `docs/` | Challenge text, the data-prep plan, [UNET_FOREST.md](docs/UNET_FOREST.md) (what the two detectors do, how to run, results). |
+| `docs/` | Challenge text, the data-prep plan, [UNET_FOREST.md](docs/UNET_FOREST.md) (what the two detectors do, how to run, results), [MODELS.md](docs/MODELS.md) (trained weights: download, use, scores). |
 | `data/` | The NOMAD data (git-ignored, only its README is tracked) and `data/manual_labels/` (hand-labelled ground-truth masks, tracked). |
 | `outputs/` | Generated maps, tables, models (git-ignored). |
 
@@ -58,7 +58,7 @@ partial labels with that caveat; no patient or disease claims (one specimen); ru
 
 Two per-pixel BM probability detectors at native resolution, both trained on the partial organizer masks (optionally plus the hand labels) and
 evaluated leave-one-overlap-group-out: a U-Net (`scripts/train_unet.py`) and a random forest with auto-context (`scripts/train_forest.py`).
-What they do, how to run them, runtimes and results with their caveats: [docs/UNET_FOREST.md](docs/UNET_FOREST.md).
+What they do, how to run them, runtimes and results with their caveats: [docs/UNET_FOREST.md](docs/UNET_FOREST.md). Trained weights (Release `models-v1`): [docs/MODELS.md](docs/MODELS.md).
 
 ```bash
 python scripts/train_forest.py all --variant organizer     # CPU, about 30 min; held-out maps in outputs/forest/organizer/heldout
