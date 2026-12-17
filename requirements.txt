@@ -15,3 +15,4 @@ segment-anything==1.0
 xgboost==3.4.1
 # optional: labelling viewer
 # napari[pyqt6]==0.10.0
+pytest==9.1.1
