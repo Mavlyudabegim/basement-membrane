@@ -3,7 +3,7 @@
 Everything works at native resolution with sizes in nm. Run from the repo root, in the `basement-gpu` env.
 
 ```bash
-python -m pytest -q                              # 12 tests on synthetic data, ~10 s
+python -m pytest -q                              # 20 tests on synthetic data, ~10 s
 python scripts/validate_labels.py --overlays     # check the hand-labelled tiles (outputs/labels_check/)
 python scripts/make_splits.py                    # splits.csv (commit it)
 python scripts/make_targets.py                   # data/targets/*.png + overlays in outputs/targets/
@@ -25,6 +25,7 @@ from prep import dataset, targets, tiles, splits
 img, labels, px = dataset.load("Os80_IIb_17", normalize=True)  # float32 [0,1]; labels = dict of bool maps; nm/px
 t = targets.make_target(labels, px)     # 1 = BM centreline ~30 nm; 0 = ring 10-80 nm (sides only) + teammate notbm; 255 = ignore
 corners = tiles.random_crops(t, n=16, size=512)                # half centred on BM, the rest on labelled pixels
+x, y = tiles.augment(tiles.crop(img, corners[0], 512), tiles.crop(t, corners[0], 512))  # training only: random flip/rot90
 grid = tiles.tile_grid(img.shape, size=512, overlap=64)        # inference tiles; tiles.stitch(...) puts them back
 train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read splits.csv
 ```
@@ -38,3 +39,5 @@ train, test = splits.train_eval_names(splits.make_splits(), "G1")   # or read sp
   the teammate's notbm. The ring is 10-80 nm (make_target(..., ring_out_nm=...)) and never caps stroke ends.
   Where the teammate and the organizers marked the same membrane, only the teammate's line is used.
 - The loss must skip pixels with target 255.
+- Augmentation happens on the fly, per training crop, after `tiles.crop`: one of the 8 flips/90-degree rotations,
+  the same for image and target. No augmented copies on disk, no JPG, no resampling, never on eval/inference tiles.

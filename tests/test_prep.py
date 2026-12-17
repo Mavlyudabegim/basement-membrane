@@ -223,3 +223,28 @@ def test_long_branches_are_kept():
     m[161:230, 195:206] = True                                # 350 nm branch going down from the stroke
     skel = targets.organizer_centreline(m, 5.0)
     assert skel[200:225, 195:206].any()
+
+
+def test_dihedral_gives_8_distinct_exact_copies():
+    a = np.arange(16, dtype=np.uint8).reshape(4, 4)
+    outs = [tiles.dihedral(a, k) for k in range(8)]
+    assert len({o.tobytes() for o in outs}) == 8                         # all 8 different
+    assert all(np.array_equal(np.sort(o.ravel()), np.sort(a.ravel())) for o in outs)  # pixels moved, not changed
+    assert np.array_equal(outs[0], a)
+
+
+def test_augment_moves_image_and_target_together():
+    rng = np.random.default_rng(0)
+    img = rng.integers(0, 256, (64, 64)).astype(np.uint8)
+    t = np.full((64, 64), 255, np.uint8)
+    t[10:12, 5:40] = 1
+    t[20:30, 40:50] = 0
+    seen = set()
+    for seed in range(40):
+        ai, at = tiles.augment(img, t, rng=seed)
+        k = next(k for k in range(8) if np.array_equal(tiles.dihedral(img, k), ai))
+        seen.add(k)
+        assert np.array_equal(tiles.dihedral(t, k), at)                  # same transform on both
+        assert set(np.unique(at)) == {0, 1, 255}                          # target codes untouched
+        assert at.dtype == t.dtype and ai.dtype == img.dtype
+    assert seen == set(range(8))                                          # every transform is used
