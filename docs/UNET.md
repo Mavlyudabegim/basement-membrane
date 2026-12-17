@@ -47,7 +47,7 @@ only train on pixels we can vouch for; everything else is ignored.
 
 **Variants** (`--variant`): `manual` = **model B**; `soft_scale_aug` = the same without hand labels (B's predecessor, kept for comparison).
 Explored and dropped (not in the code any more): no zoom augmentation (`soft_scale`), pretrained ResNet50 encoders (ImageNet, CEM500K,
-CEM1.5M: ring AUC 0.885 / 0.878 / 0.887 vs 0.886 from scratch on folds G1-G2), SAM maps as input channels, and a random forest + auto-context detector (PR #4, F1 0.53).
+CEM1.5M: ring AUC 0.885 / 0.878 / 0.887 vs 0.886 from scratch on folds G1-G2), and SAM maps as input channels.
 
 **Evaluation** (`bm/unet/evaluate.py`, command `evaluate`): on held-out maps only. (a) Ring AUC: mask pixels vs pixels 20-80 nm outside the mask, full image, raw map.
 (b) Centreline: smooth, threshold, close, skeletonize, prune (`bm/centreline.py`); recall of the organizer skeleton within 50 / 100 nm, precision = share of the prediction
@@ -139,9 +139,9 @@ Modest, but consistent. Source: `work/labels_manual/eval/*.csv` and `work/unet/r
 ## 5. Differences from the original project code
 
 - Settings come from `config.toml`; outputs go to `out_dir`, big caches to `scratch_dir`. SBF-SEM, the v1/v2 pipeline (corridor thickness, typing, gaps, ridges, links),
-  the XGBoost GPU detector, the old RF baseline command and the experiment-only scripts (figures, tables) are not ported.
-- SAM veto: the original demoted SAM safe negatives within 200 nm of a confident held-out RF-baseline probability. The forest is not in this repo, so the veto is not either;
-  a retrained B may keep a few more safe negatives near unmarked BM.
+  the XGBoost GPU detector and the experiment-only scripts (figures, tables) are not ported.
+- The original B training also dropped SAM safe negatives within 200 nm of confident held-out predictions of an earlier baseline
+  detector that is not part of this repo, so a retrained B may keep a few more safe negatives near unmarked BM.
 - The evaluation gate and the safe negatives use the SAM maps you have. The reported numbers used full-resolution maps for 05 11 17 26 28 and older 1024-px maps for 38 39 44 46;
   regenerating the maps (`make_sam_context.py`) or having none changes the SAFE term slightly, so retrained models are close to but not identical to the shipped ones.
 - The all-data checkpoint loaded by this code reproduces the original probability maps to bf16 noise (max abs difference 0.003-0.004).

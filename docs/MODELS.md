@@ -28,7 +28,7 @@ All maps are float16 BM-centreline probabilities at native resolution (2048 × 2
 | **D · new U-Net**: team pipeline + zoom | `unet_prep_zoom/models/final.pt`, `logo_G1..G5.pt` | all labelled images of `splits.csv` except blind-test images; LOGO as above | `scripts/train_unet_prep.py` (prep/, zoom p 0.5, scale channel) |
 
 Blind-test tiles (images 20, 22, 27, 30) were never used for training by any model.
-The zip also holds `forest_prep/models/*.joblib` from the random-forest detector we explored (PR #4, closed, F1 0.53); its code is not in this repo, ignore those files.
+The zip also holds `forest_prep/models/*.joblib`, which this repo does not use.
 
 ## Held-out results (17 Dec 2026)
 
