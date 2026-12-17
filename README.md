@@ -119,13 +119,26 @@ Results land in `outputs/` (per-image CSVs and overlay PNGs). Retraining is desc
   dark lines give similar values. Coarse images (12-26 nm/px) are mostly not measurable.
 - Not done yet: subdividing the BM by type (air-side, blood-side, fused) and by layer.
 
+1. **Data** (`prep/`): native-resolution images, overlap-group splits, targets from organizer masks + hand labels.
+2. **Detection**: two U-Nets with the same architecture, **B** (`scripts/train_unet.py --variant manual`) and **D**
+   (`scripts/train_unet_prep.py`). The submitted map is their pixel-wise average. Weights: Release `models-v1`, see [docs/MODELS.md](docs/MODELS.md).
+3. **Centrelines** (`scripts/extract_centrelines.py`): lines, lengths, bridged gaps, see [docs/CENTRELINE.md](docs/CENTRELINE.md).
+4. **Thickness** (`scripts/measure_thickness.py`): FWHM along the centrelines, see [docs/THICKNESS.md](docs/THICKNESS.md).
+
+**All in one command** (`scripts/run_pipeline.py`): image in, summary with thickness and histograms out. Needs only the
+released weights (download `models-v1.zip`, unpack into `outputs/`, see [docs/MODELS.md](docs/MODELS.md)); a GPU is used if present, ~4 s per image.
+
+```bash
+python scripts/run_pipeline.py path/to/image.tif                 # any TEM image; pixel size from the TIF's OME-XML
+python scripts/run_pipeline.py image.png --px-nm 3.377           # file without a pixel size: give it in nm
+python scripts/run_pipeline.py 23 26 --out outputs/pipeline/demo # dataset images by number
+```
+
+Output in `outputs/pipeline/<name>/`: `summary.md` (table + pooled thickness + limits), `histogram.png` (pooled FWHM),
+`report/<image>.png` (centreline coloured by thickness + that image's histogram), `summary.csv`, `segments.csv`, `points/`,
+and the maps (`maps/B`, `maps/D`, `maps/BD`). It chains the steps above unchanged: on the 46 dataset images its maps equal
+`maps_BD` bit for bit, and its tables equal `measure_thickness.py --thr 0.40` on them.
+
 ## Workflow
-
-`main` stays small and runnable. Work on branches, open a PR, merge when `python scripts/check_data.py` and
-`python -m pytest -q` pass. Never commit data, models or large images. One exception: the hand-labelled masks in
-`data/manual_labels/` (small npz, masks only, no image data). Approaches we tried and dropped (random forest,
-older U-Net variants) live in closed PRs and old branches.
-
-## License and data
 
 Code: MIT, see [LICENSE](LICENSE). Data: Charité challenge dataset on NOMAD, CC BY 4.0.
