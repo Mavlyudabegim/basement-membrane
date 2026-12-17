@@ -4,9 +4,9 @@
     python scripts/package_models.py --tag models-v2 --out some/folder
 
 Included (if present):
-  unet/models/            final.pt, logo_G1..G5.pt, variant.txt, train_final.log   (U-Net, organizer labels)
-  unet/models_manual/     same for the model trained with hand labels
-  forest/<variant>/models/stage1_all.joblib, stage2_all.joblib (+ .json describing the training set)
+  unet/models_manual/     final.pt, logo_G1..G5.pt, variant.txt, train_final.log   (model B, scripts/train_unet.py --variant manual)
+  unet/models/            same for a --variant soft_scale_aug run
+  unet_prep_zoom/models/  final.pt, logo_G1..G5.pt                                  (model D, scripts/train_unet_prep.py)
 Unpack with:  python scripts/package_models.py --unpack models-v1.zip   (restores the paths under out_dir).
 """
 import argparse, sys, zipfile
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from bm import io as bio
 
-PATTERNS = ["unet/models/*", "unet/models_manual/*", "forest/*/models/*"]
+PATTERNS = ["unet/models/*", "unet/models_manual/*", "unet_prep_zoom/models/*"]
 
 
 def main():
@@ -31,7 +31,7 @@ def main():
         return
     files = sorted({f for p in PATTERNS for f in root.glob(p) if f.is_file()})
     if not files:
-        sys.exit(f"no trained models under {root} (train with scripts/train_unet.py final / scripts/train_forest.py final)")
+        sys.exit(f"no trained models under {root} (train with scripts/train_unet.py final / scripts/train_unet_prep.py final)")
     out = Path(a.out) if a.out else root / "release"; out.mkdir(parents=True, exist_ok=True)
     zf = out / f"{a.tag}.zip"
     with zipfile.ZipFile(zf, "w", zipfile.ZIP_DEFLATED) as z:

@@ -1,6 +1,7 @@
-"""SAM context: class maps cm_NN.npy -> safe negatives (U-Net), air / RBC removal (forest), evaluation gate.
+"""SAM context: class maps cm_NN.npy -> safe negatives for training U-Net model B, and the optional evaluation gate.
 
-The maps are optional. Where they live: setting ``sam_context_dir`` (config.toml / env BM_SAM_CONTEXT_DIR). They are made by
+Only model B (scripts/train_unet.py --variant manual) uses SAM: it was trained with these safe negatives. Model D, the
+centrelines and the thickness step do not. The maps are optional. Where they live: setting ``sam_context_dir`` (config.toml / env BM_SAM_CONTEXT_DIR). They are made by
 ``python scripts/make_sam_context.py``. If a map (or the folder) is missing, everything here degrades cleanly: no safe negatives,
 no removal, gate = whole image, and ONE warning is logged per process.
 """
@@ -33,7 +34,7 @@ def load_cm(name, shape):
     f = cm_path(name)
     if not f.exists():
         bio.warn_once("sam", f"SAM context maps not found in {f.parent} (cm_NN.npy): continuing WITHOUT SAM context "
-                             "(U-Net: no safe negatives; forest: no air/RBC removal). See scripts/make_sam_context.py.")
+                             "(model B trains without safe negatives). See scripts/make_sam_context.py.")
         return None
     cm = np.load(f)
     if cm.shape != tuple(shape):
@@ -69,13 +70,6 @@ def load_context(name, shape, px_nm):
     safe = erode_nm(air, 100, px_nm) | erode_nm(cm == RBC, 100, px_nm) | erode_nm(cm == LUM, 100, px_nm)
     safe |= erode_nm(cm == NUC, 250, px_nm) | erode_nm(cm == SAFEBODY, 250, px_nm)
     return Context(cm, air, blood, ~(air | blood), safe, px_nm)
-
-
-def removal_mask(ctx):
-    """Forest inference-time removal: only eroded air (100 nm) and eroded RBC interiors (100 nm). All False without SAM context."""
-    if not ctx.available:
-        return np.zeros(ctx.cm.shape, bool)
-    return erode_nm(ctx.air, 100, ctx.px_nm) | erode_nm(ctx.cm == RBC, 100, ctx.px_nm)
 
 
 def _dist_nm(mask, px):

@@ -1,4 +1,4 @@
-"""Training data for the BM U-Net: per-image normalised image, partial-label target maps, optional context channels.
+"""Training data for the BM U-Net (model B): per-image normalised image and partial-label target maps.
 
 Label categories (uint8 ``cat`` map, all distances in nm with the image's own pixel size):
   0 IGNORE  everything we cannot vouch for (unmarked tissue near the mask, mask pixels far from the stroke centreline, ...)
@@ -35,49 +35,11 @@ SAFE_MIN_NM = 500.0
 FAR_MIN_NM = 500.0
 PX_REF = 5.5             # scale channel = log2(px / PX_REF)
 
-N_CTX = 7                # air, blood, nucleus, collagen, compact body, exp(-d_air/1um), exp(-d_blood/1um)
-
-
 def normalise(img):
     """Robust per-image normalisation (0.5/99.5 percentiles -> about [-2, 2])."""
     lo, hi = np.percentile(img, [0.5, 99.5])
     x = (img.astype(np.float32) - lo) / max(hi - lo, 1.0)
     return ((x - 0.5) / 0.25).astype(np.float32)
-
-
-def context_channels(name, shape, px):
-    """7 context channels (float16) from the SAM class map; zeros if none."""
-    cm = S.load_cm(name, shape)
-    out = np.zeros((N_CTX,) + tuple(shape), np.float16)
-    if cm is None:
-        return out
-    air = cm == S.AIR; blood = (cm == S.RBC) | (cm == S.LUM)
-    out[0], out[1], out[2], out[3], out[4] = air, blood, cm == S.NUC, cm == S.COL, cm == S.SAFEBODY
-    for i, m in ((5, air), (6, blood)):
-        if m.any():
-            out[i] = np.exp(-ndi.distance_transform_edt(~m) * px / 1000.0)
-    return out
-
-
-VETO_TAU, VETO_NM = 0.6, 200.0   # SAM safe negatives within 200 nm of a held-out forest probability > 0.6 are demoted to FAR
-
-
-def veto_file(name):
-    """Held-out forest stage-1 map of this annotated image, or None (one warning) if it does not exist.
-    Made by `python scripts/train_forest.py stage1 --variant organizer` (scratch_dir/forest/organizer/p1/p1_LOGO_<fold>_<NN>.npy)."""
-    fold = fold_of(name)
-    f = bio.scratch_dir() / "forest" / "organizer" / "p1" / f"p1_LOGO_{fold}_{name[-2:]}.npy" if fold else None
-    if f is None or not f.exists():
-        bio.warn_once("veto", "no held-out forest stage-1 maps (scratch_dir/forest/organizer/p1): U-Net safe negatives are NOT vetoed "
-                              "near forest-detected BM. Run `python scripts/train_forest.py stage1 --variant organizer` first for full parity.")
-        return None
-    return f
-
-
-def rf_veto(f, px):
-    """Pixels within VETO_NM of a confident (> VETO_TAU) held-out forest probability (map file f)."""
-    P = np.load(f).astype(np.float32)
-    return ndi.distance_transform_edt(~(P > VETO_TAU)) * px <= VETO_NM
 
 
 def label_maps(mask, px, safe_neg=None):
@@ -101,28 +63,24 @@ def label_maps(mask, px, safe_neg=None):
 
 
 def build(name, use_context_neg=True, force=False):
-    """Per-image training arrays, cached in <scratch_dir>/unet/cache/<name>.npz (rebuilt if the SAM map or the veto source changed)."""
+    """Per-image training arrays, cached in <scratch_dir>/unet/cache/<name>.npz (rebuilt if the SAM map changed)."""
     cache_dir().mkdir(parents=True, exist_ok=True)
     name = full_name(name)
     f = cache_dir() / f"{name}.npz"
     px = bio.pixel_size_nm(name)
     cm_ver = S.cm_version(name) if use_context_neg else "none"
-    vf = veto_file(name) if cm_ver != "none" else None      # the veto only acts on SAM safe negatives
     if f.exists() and not force:
         z = np.load(f)
-        if str(z["cm_version"]) == cm_ver and bool(z["veto"]) == (vf is not None):
+        if str(z["cm_version"]) == cm_ver and "ctx" not in z.files:
             return {k: z[k] for k in z.files}
     img = bio.load_image(name); mask = bio.load_mask(name)
     safe = None
     if use_context_neg and S.load_cm(name, img.shape) is not None:
         safe = S.load_context(name, img.shape, px).safe_neg
     soft, hard, cat, sk = label_maps(mask, px, safe)
-    if vf is not None:                         # vetoed safe negatives drop to the low-weight FAR class
-        cat[(cat == SAFE) & rf_veto(vf, px)] = FAR
     hard_cat = cat.copy(); hard_cat[(cat == POS) & (hard == 0)] = IGNORE
     d = dict(img=normalise(img).astype(np.float16), soft=soft.astype(np.float16), hard=hard.astype(np.uint8), cat=cat,
-             hard_cat=hard_cat, skel=sk, ctx=context_channels(name, img.shape, px), px=np.float32(px),
-             cm_version=np.array(cm_ver), veto=np.array(vf is not None))
+             hard_cat=hard_cat, skel=sk, px=np.float32(px), cm_version=np.array(cm_ver))
     np.savez_compressed(f, **d)
     return d
 
@@ -191,7 +149,7 @@ def build_with_manual(name, tile_ids, tiles=None):
     return d
 
 
-def build_tile(tid, ctx=False):
+def build_tile(tid):
     """A 'train' tile as a stand-alone 1024x1024 training image (normalised with the FULL image's percentiles)."""
     v = load_tiles()[tid]; name = v["image"]; px = float(v["pixel_nm"]); y0, x0, n = v["y0"], v["x0"], v["size"]
     img = bio.load_image(name); w = (slice(y0, y0 + n), slice(x0, x0 + n))
@@ -201,6 +159,4 @@ def build_tile(tid, ctx=False):
     hc = cat.copy(); hc[pos & ~hard] = IGNORE
     out = dict(img=normalise(img)[w].astype(np.float16), soft=soft.astype(np.float16), hard=hard.astype(np.uint8), cat=cat, hard_cat=hc,
                skel=sk, px=np.float32(px))
-    if ctx:
-        out["ctx"] = context_channels(name, img.shape, px)[:, w[0], w[1]]
     return out

@@ -3,8 +3,8 @@
 ML in Microscopy Hackathon 2026, challenge by Charité. We find basement membranes in TEM images of human lung
 alveolar septa, then subdivide and measure them in nm. The organizers' text is in [docs/CHALLENGE.md](docs/CHALLENGE.md).
 
-This `main` branch holds the shared setup: environment, settings, data download and data checks. The analysis code
-lives on its own branch.
+`main` holds the current pipeline only (see [Pipeline](#pipeline)); approaches we explored and dropped are named in
+[docs/UNET.md](docs/UNET.md) and live in the closed PRs and old branches.
 
 ## Setup
 
@@ -26,17 +26,19 @@ native-resolution overlays to `outputs/check_data/`.
 | Path | What |
 |---|---|
 | `environment.yml`, `requirements.txt` | Python 3.12 environment (CPU torch by default; see the comment for CUDA). |
-| `config.toml` | Shared defaults (`data_dir`, `out_dir`, `scratch_dir`, `sam_context_dir`, `manual_labels_dir`, `sam_checkpoint`). Your overrides: `config.local.toml`. |
+| `config.toml` | Shared defaults (`data_dir`, `out_dir`, `scratch_dir`, `manual_labels_dir`; `sam_context_dir`, `sam_checkpoint` only to retrain model B). Your overrides: `config.local.toml`. |
 | `scripts/download_data.py` | Downloads from NOMAD, resumable, checks file sizes. |
 | `scripts/check_data.py` | Checks the data against `scripts/expected_inventory.csv`; writes masks and overlays. |
 | `scripts/common.py` | Settings lookup and the data rules (crop, mask threshold, pixel size from OME-XML). |
 | `scripts/expected_inventory.csv` | Per image: files, pixel size (nm), overlap group, organizer mask pixel count. |
-| `bm/` | Detector package: `io`, `folds`, `labels`, `sam` (shared); `unet/` (U-Net); `forest`, `features`, `ridges` (forest + auto-context); `centreline` (evaluation). |
-| `scripts/train_unet.py` | U-Net CLI: `logo`, `final`, `predict`, `evaluate`, `eval-manual`, `predict-tiles`. |
-| `scripts/train_forest.py` | Forest + auto-context CLI: `samples`, `stage1`, `stage2`, `final`, `predict`, `evaluate`, `all`. |
-| `scripts/make_sam_context.py` | Optional SAM class maps (air, red cells, nuclei...) used as negatives / removal by both detectors. |
+| `prep/`, `splits.csv` | Team data pipeline: loading, overlap-group splits, training targets, crops and augmentation. Tools: `scripts/make_splits.py`, `make_targets.py`, `preview_tiles.py`, `validate_labels.py`. |
+| `scripts/train_unet_prep.py` | U-Net **D** on `prep/`: `logo`, `final`, `predict`, `figures`. |
+| `bm/`, `scripts/train_unet.py` | U-Net **B** (original project code): `logo`, `final`, `predict`, `evaluate`, `eval-manual`, `predict-tiles`. Also the evaluation used by both. |
+| `scripts/make_sam_context.py` | SAM class maps, only to retrain B the way it was trained (its safe negatives). Not needed to predict. |
+| `quant/`, `scripts/extract_centrelines.py` | Probability maps -> membrane centrelines, lengths, gaps. |
 | `scripts/package_models.py` | Zips trained models from `outputs/` for a GitHub Release (models are never committed). |
-| `docs/` | Challenge text, the data-prep plan, [UNET_FOREST.md](docs/UNET_FOREST.md) (what the two detectors do, how to run, results), [MODELS.md](docs/MODELS.md) (trained weights: download, use, scores). |
+| `tests/` | `python -m pytest -q` (prep and centrelines, synthetic data). |
+| `docs/` | Challenge text, [DATA_PREP.md](docs/DATA_PREP.md), [UNET.md](docs/UNET.md) (model B), [MODELS.md](docs/MODELS.md) (weights, scores of B, D and their average), [CENTRELINE.md](docs/CENTRELINE.md). |
 | `data/` | The NOMAD data (git-ignored, only its README is tracked) and `data/manual_labels/` (hand-labelled ground-truth masks, tracked). |
 | `outputs/` | Generated maps, tables, models (git-ignored). |
 
@@ -54,15 +56,20 @@ native-resolution overlays to `outputs/check_data/`.
 Native resolution only, no resampling; every filter size in nm per image; split by overlap group; report against
 partial labels with that caveat; no patient or disease claims (one specimen); run heavy jobs one at a time.
 
-## Detectors
+## Pipeline
 
-Two per-pixel BM probability detectors at native resolution, both trained on the partial organizer masks (optionally plus the hand labels) and
-evaluated leave-one-overlap-group-out: a U-Net (`scripts/train_unet.py`) and a random forest with auto-context (`scripts/train_forest.py`).
-What they do, how to run them, runtimes and results with their caveats: [docs/UNET_FOREST.md](docs/UNET_FOREST.md). Trained weights (Release `models-v1`): [docs/MODELS.md](docs/MODELS.md).
+1. **Data** (`prep/`): native-resolution images, overlap-group splits, targets from organizer masks + hand labels.
+2. **Detection**: two U-Nets with the same architecture, **B** (`scripts/train_unet.py --variant manual`) and **D**
+   (`scripts/train_unet_prep.py`). The submitted map is their pixel-wise average. Weights: Release `models-v1`, see [docs/MODELS.md](docs/MODELS.md).
+3. **Centrelines** (`scripts/extract_centrelines.py`): lines, lengths, bridged gaps, see [docs/CENTRELINE.md](docs/CENTRELINE.md).
+4. **Thickness**: FWHM along the centrelines (PR #9).
 
 ```bash
-python scripts/train_forest.py all --variant organizer     # CPU, about 30 min; held-out maps in outputs/forest/organizer/heldout
-python scripts/train_unet.py logo --variant soft_scale_aug # GPU, about 40 min; held-out maps in outputs/unet/runs/soft_scale_aug/probs
+# maps from the released weights (no training needed), see docs/MODELS.md
+python scripts/train_unet.py predict --all --models outputs/unet/models_manual --out outputs/unet/predict_B
+python scripts/train_unet_prep.py predict
+# average the two folders of maps, then:
+python scripts/extract_centrelines.py --probs <folder of averaged maps>
 ```
 
 ## Workflow

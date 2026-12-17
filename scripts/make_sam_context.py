@@ -1,11 +1,14 @@
 """SAM context maps: automatic SAM masks (ViT-B) -> class map cm_NN.npy (uint8, 2048 x 2048, codes in bm/sam.py).
 
+Only needed to RETRAIN U-Net model B as it was trained (its SAM safe negatives). Not needed for predictions with the released
+weights, for model D, the centrelines or thickness.
+
     python scripts/make_sam_context.py 26 44          # selected images
     python scripts/make_sam_context.py --all          # all 46 TEM images (about 1 min each on a GPU, ~45 s extra on a CPU)
     python scripts/make_sam_context.py 26 --overlay   # also write cm_26_overlay.png for a visual check
 
 Needs `segment-anything` and the ViT-B weights (setting sam_checkpoint, env BM_SAM_CHECKPOINT). Output goes to the setting
-sam_context_dir (default outputs/sam_context). Optional input of the detectors: U-Net safe negatives and the forest's air/RBC removal.
+sam_context_dir (default outputs/sam_context). Optional input of model B: U-Net safe negatives.
 
 Method (ported unchanged from the project's SAM stage):
   1. SAM automatic masks, coarse pass: whole image area-downscaled to 1024 px, plus native-resolution 3 x 3 tiles of 1024 px (50 % overlap);
