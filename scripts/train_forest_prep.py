@@ -16,6 +16,7 @@ Forest (same method as bm/forest.py, docs/UNET_FOREST.md):
     python scripts/train_forest_prep.py logo                    # held-out stage-2 maps of every labelled image + evaluation
     python scripts/train_forest_prep.py logo --folds G5 --stride-nm 30 --n-estimators 20   # quick check
     python scripts/train_forest_prep.py final                   # all-data models -> maps of the blind-test images + evaluation
+    python scripts/train_forest_prep.py predict [--images 23 26]   # all-data models -> <out>/predict/<name>.npy for any TEM image
     python scripts/train_forest_prep.py evaluate                # only the evaluation of what is in probs/
 
 Outputs in <out_dir>/forest_prep: probs/<name>.npy (float16), models/, eval/, log.txt; caches in <out_dir>/forest_prep/scratch.
@@ -41,7 +42,8 @@ POS_N, NEG_N, NEAR_NM = 8000, 8000, 400.0
 VER = 1                                                               # bump to invalidate the sample cache
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("cmd", choices=["logo", "final", "evaluate"])
+ap.add_argument("cmd", choices=["logo", "final", "predict", "evaluate"])
+ap.add_argument("--images", nargs="*", default=None, help="predict: image names or numbers (default: all 46 TEM images)")
 ap.add_argument("--folds", nargs="*", default=FOLDS)
 ap.add_argument("--n-estimators", type=int, default=200)
 ap.add_argument("--stride-nm", type=float, default=0.0, help="predict on a grid this coarse and interpolate (0 = every pixel)")
@@ -206,6 +208,13 @@ def evaluate():
 
 
 log(f"== {a.cmd} {json.dumps(vars(a))}")
+if a.cmd == "predict":
+    for f in ("s1_all", "s2_all"):
+        assert (OUT / "models" / f"{f}.joblib").exists(), f"no {f}.joblib in {OUT / 'models'}: run `final` or unpack the models-v1 release"
+    (OUT / "predict").mkdir(exist_ok=True)
+    parallel(delayed(job_stage2)(n, OUT / "models" / "s2_all.joblib", OUT / "models" / "s1_all.joblib", OUT / "predict" / f"{n}.npy")
+             for n in [dataset.full_name(i) for i in (a.images or dataset.names("TEM"))])
+    sys.exit()
 if a.cmd == "logo":
     log(f"images per fold: " + "  ".join(f"{G}: {' '.join(n[-2:] for n, f in FOLD_OF.items() if f == G)}" for G in FOLDS))
     S = dict(zip(FOLD_OF, Parallel(n_jobs=a.workers, backend="loky")(delayed(samples)(n) for n in FOLD_OF)))
