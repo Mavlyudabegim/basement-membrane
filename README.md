@@ -4,9 +4,10 @@ ML in Microscopy Hackathon 2026, challenge 1.11 by Charité. We find basement me
 lung alveolar septa, trace them as centrelines, and measure their length, gaps and thickness in nm.
 The organizers' text is in [docs/CHALLENGE.md](docs/CHALLENGE.md).
 
-**Team:** Yann Fett, Mavlyudabegim Mekhrilloeva, Sujan Darai 
+**Team:** Yan Fett, Mavlyudabegim Mekhrilloeva, Sujan Darai 
 
 [Report](https://docs.google.com/document/d/1gzAy2O3RhQe6YdWjdJLloUYRcOW5J4Ef/edit)
+[Video](https://www.youtube.com/watch?v=mEPGa_3QtC8)
 
 ## Results at a glance
 
