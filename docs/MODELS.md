@@ -37,7 +37,7 @@ The forest's per-fold models (2 GB) are not in the zip; `train_forest_prep.py lo
 ## Held-out results (17 Dec 2026)
 
 Same scoring for all: mean over the 9 organizer-annotated images, each predicted by a model that never saw its overlap group,
-50 nm tolerance, line threshold per fold for best F1, no SAM masking. Hand tiles: the 9 ann tiles. Blind test: the 4 test tiles, final models, at p 0.5.
+50 nm tolerance, no SAM masking. The line threshold of an image is the one with the best mean F1 on the images of the other folds. Hand tiles: the 9 ann tiles. Blind test: the 4 test tiles, final models, at p 0.5.
 
 | Model | F1 | Recall | Precision (LB) | Ring AUC | Image 05 recall | Hand tiles AUC · false pos. | Blind test AUC · recall · false pos. |
 |---|---|---|---|---|---|---|---|
