@@ -36,6 +36,7 @@ Points within 30 nm of a segment end are skipped; bridged gaps get no thickness.
   `measured_pct`, `fwhm_median`, `fwhm_q25/q75`, `fwhm_p10/p90`, `outer_median`, `coarse` (> 8 nm/px).
 - `segments.csv`: per segment, length, end types, measured %, FWHM median.
 - `points/<image>.csv`: every measured point (x, y, arc_nm, fwhm_nm, outer_nm, depth, valid).
+- `overlays/<image>.png`: the coloured-line image alone at full resolution (no legend, colour bar or histogram).
 - `report/<image>.png`: the image with the centreline coloured by FWHM (pink = not measurable, magenta = bridged gap,
   red ring = open end), and the FWHM histogram.
 

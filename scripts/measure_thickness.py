@@ -14,6 +14,7 @@ Output (default outputs/thickness_results/<run name>/):
     points/<name>.csv    every measured point: x, y, arc_nm, fwhm_nm, outer_nm, depth, valid
     report/<name>.png    left: image, centreline coloured by FWHM (pink = not measurable, magenta = bridged gap,
                          red ring = open end); right: FWHM histogram
+    overlays/<name>.png  the left image alone, full resolution (2048 x 2048), same colours, nothing else
     params.json          the settings used
 """
 import argparse, json, sys, time
@@ -78,8 +79,20 @@ def colour_line(rgb, res, pts, px):
     return rgb
 
 
-def report(name, img, res, pts, summ, path):
+def save_overlay(rgb, res, path):
+    """The coloured-line image alone, full resolution (no axes, legend or histogram); red rings = open ends."""
+    from PIL import Image, ImageDraw
+    im = Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)); dr = ImageDraw.Draw(im)
+    r = max(12, int(60 / res.px_nm)); w = max(2, round(max(rgb.shape[:2]) / 700))
+    for x, y in res.open_ends_after:
+        dr.ellipse([x - r, y - r, x + r, y + r], outline=tuple(int(255 * c) for c in C_OPEN), width=w)
+    im.save(path)
+
+
+def report(name, img, res, pts, summ, path, overlay_path=None):
     px = res.px_nm; rgb = colour_line(np.repeat(np.clip(normalise(img), 0, 1)[..., None], 3, 2), res, pts, px)
+    if overlay_path is not None:
+        save_overlay(rgb, res, overlay_path)
     fig = plt.figure(figsize=(15, 7.2)); gs = fig.add_gridspec(1, 3, width_ratios=[7.2, 0.25, 5.5], wspace=0.5)
     ax = fig.add_subplot(gs[0]); ax.imshow(rgb, interpolation="lanczos"); ax.axis("off")
     r = max(12, int(60 / px))
@@ -121,7 +134,7 @@ def one(f, a, thr_of, base, tp, out):
         segs.append(dict(image=name, segment=s.id, chain=s.chain, length_nm=round(s.length_nm, 1), start_type=s.start_type,
                          end_type=s.end_type, points=len(g), measured_pct=round(100 * len(v) / max(len(g), 1), 1),
                          fwhm_median=round(v.fwhm_nm.median(), 1) if len(v) else np.nan))
-    report(name, img, res, pts, ts, out / "report" / f"{name}.png")
+    report(name, img, res, pts, ts, out / "report" / f"{name}.png", out / "overlays" / f"{name}.png")
     print(f"{name}: {px:.2f} nm/px, {cs['total_length_um']:.1f} um, {cs['n_bridges']} bridges, measured {ts['measured_pct']:.0f} %, "
           f"FWHM median {ts['fwhm_median']:.0f} nm ({time.time() - t0:.1f}s)", flush=True)
     return row, segs
@@ -130,7 +143,7 @@ def one(f, a, thr_of, base, tp, out):
 def main(argv=None):
     a = get_args(argv); probs = Path(a.probs)
     out = Path(a.out) if a.out else ROOT / "outputs" / "thickness_results" / EC.run_name(probs)
-    for d in ("points", "report"):
+    for d in ("points", "report", "overlays"):
         (out / d).mkdir(parents=True, exist_ok=True)
     files = sorted(f for f in probs.iterdir() if f.suffix.lower() in EC.PROB_EXT and f.stem.startswith("Os80_IIb_"))
     if a.images:
