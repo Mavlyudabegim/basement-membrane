@@ -1,6 +1,6 @@
-# Basement membrane segmentation in lung TEM (challenge 1.12)
+# Basement membrane segmentation in lung TEM (challenge 1.11)
 
-ML in Microscopy Hackathon 2026, challenge 1.12 by Charité. We find basement membranes (BM) in TEM images of human
+ML in Microscopy Hackathon 2026, challenge 1.11 by Charité. We find basement membranes (BM) in TEM images of human
 lung alveolar septa, trace them as centrelines, and measure their length, gaps and thickness in nm.
 The organizers' text is in [docs/CHALLENGE.md](docs/CHALLENGE.md).
 
