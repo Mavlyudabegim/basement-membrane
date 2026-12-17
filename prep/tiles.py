@@ -5,6 +5,9 @@ Training:  random_crops(target, n=16, size=512)   -> list of (y, x) top-left cor
            (target 0 or 1), so crops never fall in regions that are entirely "ignore".
 Inference: grid = tile_grid(image.shape, size=512, overlap=64); predict each tile; stitch(preds, grid, shape)
            averages the overlaps with a weight that fades towards tile edges, so seams do not show.
+Augmentation: img, t = augment(crop(img, c, 512), crop(target, c, 512), rng) right after cropping, training only.
+           One of the 8 flips/90-degree rotations, the same one for image and target. Pixels are only moved, never
+           resampled or recompressed, so nm/px, grey values and the 0/1/255 target codes stay exact.
 """
 import numpy as np
 
@@ -33,6 +36,24 @@ def random_crops(target, n=16, size=512, positive_fraction=0.5, ignore_value=255
 def crop(a, corner, size):
     y, x = corner
     return a[y:y + size, x:x + size]
+
+
+def dihedral(a, k):
+    """The k-th of the 8 flips/rotations (k = 0..7) of the first two axes; k = 0 is the identity."""
+    a = np.rot90(a, k % 4, axes=(0, 1))
+    if k >= 4:
+        a = a[:, ::-1]
+    return np.ascontiguousarray(a)
+
+
+def augment(*arrays, rng=None):
+    """Apply one random flip/rotation to every array (image, target, extra masks): all get the same one.
+
+    Use on square training crops only, never on evaluation or inference tiles. Returns a tuple in input order.
+    """
+    rng = np.random.default_rng(rng)
+    k = int(rng.integers(8))
+    return tuple(dihedral(a, k) for a in arrays)
 
 
 def tile_grid(shape, size=512, overlap=64):
