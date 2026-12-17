@@ -1,1 +1,1 @@
-"""BM detectors (U-Net, random forest + auto-context). See docs/UNET_FOREST.md."""
+"""U-Net model B and its shared helpers (io, folds, labels, sam, centreline). See docs/UNET.md."""

@@ -1,4 +1,4 @@
-"""CLI of the U-Net BM detector (docs/UNET_FOREST.md). All outputs go to <out_dir>/unet (default outputs/unet).
+"""CLI of U-Net model B (docs/UNET.md). All outputs go to <out_dir>/unet (default outputs/unet).
 
   python scripts/train_unet.py logo --variant soft_scale_aug       # 5 leave-one-group-out models + held-out maps + evaluation
   python scripts/train_unet.py logo --variant manual               # same, plus the hand-labelled tiles (data/manual_labels)
@@ -19,13 +19,8 @@ import numpy as np
 
 VARIANTS = {
     # name: config overrides of bm.unet.train.DEFAULT
-    "soft_scale": dict(),                                            # soft centreline target + scale channel, no zoom augmentation
-    "soft_scale_aug": dict(scale_aug=0.5),                           # MAIN MODEL: + training-only random zoom 0.7-3x (inference stays native)
-    "manual": dict(scale_aug=0.5, manual=True),                      # soft_scale_aug + hand-painted tiles (data/manual_labels)
-    # same as soft_scale_aug but with a pretrained ResNet50 encoder (weights in ~/.cache/em_encoders, see docs/UNET_FOREST.md)
-    "enc_imagenet": dict(scale_aug=0.5, encoder="imagenet"),
-    "enc_cem500k": dict(scale_aug=0.5, encoder="cem500k"),
-    "enc_cem15m": dict(scale_aug=0.5, encoder="cem15m"),
+    "soft_scale_aug": dict(scale_aug=0.5),                           # soft centreline target + scale channel + training-only random zoom 0.7-3x
+    "manual": dict(scale_aug=0.5, manual=True),                      # MODEL B: soft_scale_aug + hand-painted tiles (data/manual_labels)
 }
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

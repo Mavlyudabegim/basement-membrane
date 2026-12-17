@@ -5,18 +5,18 @@
 # Fill it with:  python scripts/download_data.py
 data_dir = "data"
 
-# SAM ViT-B weights, only for the SAM context stage (work/sam).
+# SAM ViT-B weights: only to make SAM maps for retraining U-Net model B (scripts/make_sam_context.py).
 sam_checkpoint = "~/.cache/sam/sam_vit_b_01ec64.pth"
 
-# Generated files (maps, tables, trained models). Git-ignored. Both U-Net and forest write here.
+# Generated files (maps, tables, trained models). Git-ignored.
 out_dir = "outputs"
 
-# Big caches (training samples, per-image label arrays, stage-1 maps). Default: <out_dir>/scratch.
+# Big caches (per-image label arrays). Default: <out_dir>/scratch.
 # Put it on a local disk (not a synced folder) if you have one: scratch_dir = "..." in config.local.toml.
 # scratch_dir = "outputs/scratch"
 
-# SAM class maps cm_NN.npy (python scripts/make_sam_context.py). Optional: if the folder is missing, the U-Net trains
-# without SAM safe negatives and the forest skips the air/RBC removal (one warning is logged).
+# SAM class maps cm_NN.npy (python scripts/make_sam_context.py). Only for retraining model B; if the folder is missing,
+# model B trains without SAM safe negatives (one warning is logged).
 sam_context_dir = "outputs/sam_context"
 
 # Hand-labelled BM masks (<tile>.npz, see data/README.md of the labels branch / PR).

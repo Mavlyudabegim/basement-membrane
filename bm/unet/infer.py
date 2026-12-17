@@ -31,8 +31,6 @@ def predict(model, cfg, img_u8, px, name=None, tile=1024, overlap=128, tta=False
     chans = [x[None]]
     if cfg["scale_ch"]:
         chans.append(np.full((1, H, W), math.log2(px / Dt.PX_REF), np.float32))
-    if cfg["ctx"]:
-        chans.append(Dt.context_channels(name, (H, W), px).astype(np.float32))
     X = np.concatenate(chans, 0)
     mult = model.multiple
     tile = min(tile, int(math.ceil(max(H, W) / mult) * mult))
