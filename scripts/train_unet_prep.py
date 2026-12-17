@@ -13,8 +13,11 @@ New here: the training loop (masked BCE, pixels with target 255 skipped) and the
     python scripts/train_unet_prep.py logo            # 5 leave-one-group-out models + held-out maps + evaluation
     python scripts/train_unet_prep.py logo --folds G5 --iters 200   # quick check
     python scripts/train_unet_prep.py final           # model on all trainable images -> maps of the blind-test images
+    python scripts/train_unet_prep.py figures [--compare DIR]   # PNGs of every map in probs/ (full resolution)
 
-Outputs in <out_dir>/unet_prep: models/, probs/<name>.npy (float16), eval/, log.txt.
+Outputs in <out_dir>/unet_prep: models/, probs/<name>.npy (float16), eval/, log.txt, figures/.
+figures/: gray/ (p*255), magma/ (colour map), overlay/ (image + magma where p>0.3, organizer outline cyan,
+hand-painted BM green, notBM blue), compare/ (image | --compare map | this map).
 """
 import argparse, json, sys, time
 from pathlib import Path
@@ -32,13 +35,14 @@ FOLDS = ["G1", "G2", "G3", "G4", "G5"]
 SIZE, OVERLAP = 512, 64
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("cmd", choices=["logo", "final"])
+ap.add_argument("cmd", choices=["logo", "final", "figures"])
 ap.add_argument("--folds", nargs="*", default=FOLDS)
 ap.add_argument("--iters", type=int, default=3000)
 ap.add_argument("--batch", type=int, default=8)
 ap.add_argument("--lr", type=float, default=2e-3)
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--out", default=None)
+ap.add_argument("--compare", default=None, help="figures: folder of other <name>.npy maps for a side-by-side")
 a = ap.parse_args()
 
 OUT = Path(a.out) if a.out else out_dir() / "unet_prep"
@@ -122,6 +126,38 @@ def evaluate():
             log(f"== hand-labelled tiles, {split}"); log(df.round(3).to_string(index=False))
 
 
+def figures():
+    import matplotlib
+    from PIL import Image
+    from scipy import ndimage as ndi
+    cm = matplotlib.colormaps["magma"]; F = OUT / "figures"
+    for d in ("gray", "magma", "overlay", "compare"):
+        (F / d).mkdir(parents=True, exist_ok=True)
+    def magma(p):
+        return (cm(p)[..., :3] * 255).round().astype(np.uint8)
+    for f in sorted((OUT / "probs").glob("*.npy")):
+        n = f.stem; p = np.clip(np.load(f).astype(np.float32), 0, 1)
+        Image.fromarray(np.round(p * 255).astype(np.uint8)).save(F / "gray" / f"{n}.png")
+        mg = magma(p); Image.fromarray(mg).save(F / "magma" / f"{n}.png")
+        g = dataset.load_image(n, stretch=True); g3 = np.repeat((g * 255).round().astype(np.uint8)[..., None], 3, 2)
+        _, labels, _ = dataset.load(n, allow_test=True)
+        ov = g3.astype(np.float32); al = (p > 0.3)[..., None] * np.clip(p, 0, 1)[..., None]
+        ov = ov * (1 - 0.7 * al) + mg * 0.7 * al
+        ov[labels["notbm"]] = 0.75 * ov[labels["notbm"]] + 0.25 * np.array([60, 120, 255])
+        org = labels["organizer"]; edge = org & ~ndi.binary_erosion(org, iterations=2)
+        ov[edge] = (0, 255, 255)
+        ov[ndi.binary_dilation(labels["bm_skel"])] = (0, 255, 0)
+        Image.fromarray(ov.astype(np.uint8)).save(F / "overlay" / f"{n}.png")
+        panels = [g3]
+        if a.compare and (Path(a.compare) / f"{n}.npy").exists():
+            panels.append(magma(np.clip(np.load(Path(a.compare) / f"{n}.npy").astype(np.float32), 0, 1)))
+        panels.append(mg); sep = np.full((g3.shape[0], 6, 3), 255, np.uint8)
+        Image.fromarray(np.hstack(sum([[q, sep] for q in panels], [])[:-1])).save(F / "compare" / f"{n}.png")
+        log(f"  figure {n}")
+
+
+if a.cmd == "figures":
+    figures(); sys.exit()
 sp = splits.make_splits()
 log(f"== {a.cmd} {json.dumps(vars(a))} device {DEV}")
 if a.cmd == "logo":
