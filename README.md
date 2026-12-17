@@ -62,15 +62,21 @@ partial labels with that caveat; no patient or disease claims (one specimen); ru
 2. **Detection**: two U-Nets with the same architecture, **B** (`scripts/train_unet.py --variant manual`) and **D**
    (`scripts/train_unet_prep.py`). The submitted map is their pixel-wise average. Weights: Release `models-v1`, see [docs/MODELS.md](docs/MODELS.md).
 3. **Centrelines** (`scripts/extract_centrelines.py`): lines, lengths, bridged gaps, see [docs/CENTRELINE.md](docs/CENTRELINE.md).
-4. **Thickness**: FWHM along the centrelines (PR #9).
+4. **Thickness** (`scripts/measure_thickness.py`): FWHM along the centrelines, see [docs/THICKNESS.md](docs/THICKNESS.md).
+
+**All in one command** (`scripts/run_pipeline.py`): image in, summary with thickness and histograms out. Needs only the
+released weights (download `models-v1.zip`, unpack into `outputs/`, see [docs/MODELS.md](docs/MODELS.md)); a GPU is used if present, ~4 s per image.
 
 ```bash
-# maps from the released weights (no training needed), see docs/MODELS.md
-python scripts/train_unet.py predict --all --models outputs/unet/models_manual --out outputs/unet/predict_B
-python scripts/train_unet_prep.py predict
-# average the two folders of maps, then:
-python scripts/extract_centrelines.py --probs <folder of averaged maps>
+python scripts/run_pipeline.py path/to/image.tif                 # any TEM image; pixel size from the TIF's OME-XML
+python scripts/run_pipeline.py image.png --px-nm 3.377           # file without a pixel size: give it in nm
+python scripts/run_pipeline.py 23 26 --out outputs/pipeline/demo # dataset images by number
 ```
+
+Output in `outputs/pipeline/<name>/`: `summary.md` (table + pooled thickness + limits), `histogram.png` (pooled FWHM),
+`report/<image>.png` (centreline coloured by thickness + that image's histogram), `summary.csv`, `segments.csv`, `points/`,
+and the maps (`maps/B`, `maps/D`, `maps/BD`). It chains the steps above unchanged: on the 46 dataset images its maps equal
+`maps_BD` bit for bit, and its tables equal `measure_thickness.py --thr 0.40` on them.
 
 ## Workflow
 
